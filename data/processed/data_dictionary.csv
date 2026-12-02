@@ -1,0 +1,59 @@
+column,role,meaning
+FILENAME,text/identifier,Identifier of the stored page/URL record in the original dataset.
+URL,text/identifier,Raw URL string (analysed as text only; never visited by this project).
+URLLength,numeric feature,Number of characters in the URL.
+Domain,text/identifier,Host/domain string extracted from the URL.
+DomainLength,numeric feature,Number of characters in the domain.
+IsDomainIP,numeric feature,"1 if the host is an IP address, else 0."
+TLD,text/identifier,Top-level domain (the suffix after the final dot).
+URLSimilarityIndex,numeric feature,Similarity of the URL to legitimate URL patterns; high values are suspiciously predictive in PhiUSIIL.
+CharContinuationRate,numeric feature,Rate at which consecutive characters continue a repeated pattern in the URL.
+TLDLegitimateProb,numeric feature,Estimated probability that the TLD belongs to a legitimate site.
+URLCharProb,numeric feature,Probability score of the URL's character composition.
+TLDLength,numeric feature,Number of characters in the TLD.
+NoOfSubDomain,numeric feature,Number of sub-domain labels in the host.
+HasObfuscation,numeric feature,"1 if the URL contains obfuscation/encoding, else 0."
+NoOfObfuscatedChar,numeric feature,Count of obfuscated characters in the URL.
+ObfuscationRatio,numeric feature,Obfuscated characters divided by URL length.
+NoOfLettersInURL,numeric feature,Count of alphabetic characters in the URL.
+LetterRatioInURL,numeric feature,Letters divided by URL length.
+NoOfDegitsInURL,numeric feature,Count of digit characters (original column name keeps the dataset's spelling).
+DegitRatioInURL,numeric feature,Digits divided by URL length.
+NoOfEqualsInURL,numeric feature,Count of '=' characters.
+NoOfQMarkInURL,numeric feature,Count of '?' characters.
+NoOfAmpersandInURL,numeric feature,Count of '&' characters.
+NoOfOtherSpecialCharsInURL,numeric feature,"Count of special characters other than =, ?, &."
+SpacialCharRatioInURL,numeric feature,Special characters divided by URL length (original spelling).
+IsHTTPS,numeric feature,"1 if the URL uses HTTPS, else 0."
+LineOfCode,numeric feature,Lines of code in the fetched page (requires visiting the page).
+LargestLineLength,numeric feature,Length of the longest line of page source (requires the page).
+HasTitle,numeric feature,1 if the page has a title (requires the page).
+Title,text/identifier,Page title text (requires the page; not used by the URL-only model).
+DomainTitleMatchScore,numeric feature,Similarity between the domain and page title (requires the page).
+URLTitleMatchScore,numeric feature,Similarity between the URL and page title (requires the page).
+HasFavicon,numeric feature,1 if the page declares a favicon (requires the page).
+Robots,numeric feature,1 if a robots resource is present (requires the page).
+IsResponsive,numeric feature,1 if the page responds successfully (requires visiting it).
+NoOfURLRedirect,numeric feature,Number of redirects observed (requires visiting the URL).
+NoOfSelfRedirect,numeric feature,Number of self-redirects observed (requires visiting the URL).
+HasDescription,numeric feature,1 if the page has a meta description (requires the page).
+NoOfPopup,numeric feature,Number of pop-ups found on the page (requires the page).
+NoOfiFrame,numeric feature,Number of iframes on the page (requires the page).
+HasExternalFormSubmit,numeric feature,1 if a form submits to an external domain (requires the page).
+HasSocialNet,numeric feature,1 if social-network links are present (requires the page).
+HasSubmitButton,numeric feature,1 if the page contains a submit button (requires the page).
+HasHiddenFields,numeric feature,1 if the page form has hidden fields (requires the page).
+HasPasswordField,numeric feature,1 if the page contains a password field (requires the page).
+Bank,numeric feature,1 if banking-related content is present (requires the page).
+Pay,numeric feature,1 if payment-related content is present (requires the page).
+Crypto,numeric feature,1 if cryptocurrency-related content is present (requires the page).
+HasCopyrightInfo,numeric feature,1 if the page contains copyright text (requires the page).
+NoOfImage,numeric feature,Number of images on the page (requires the page).
+NoOfCSS,numeric feature,Number of CSS resources on the page (requires the page).
+NoOfJS,numeric feature,Number of JavaScript resources on the page (requires the page).
+NoOfSelfRef,numeric feature,Number of self-referencing links on the page (requires the page).
+NoOfEmptyRef,numeric feature,Number of empty links on the page (requires the page).
+NoOfExternalRef,numeric feature,Number of external links on the page (requires the page).
+label,target,"Original target: 1 = legitimate, 0 = phishing. Never modified by this project."
+is_phishing,derived,"Derived target used for modelling: 1 = phishing, 0 = legitimate (= 1 - label)."
+registered_domain,derived,Best-effort registrable domain used for grouped evaluation.
