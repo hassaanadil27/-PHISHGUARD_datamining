@@ -1,0 +1,456 @@
+{
+  "method": "mutual information, chi-square and random-forest importance on augmented training sample",
+  "n_rows": 80000,
+  "ranking": [
+    {
+      "feature": "num_digits",
+      "mutual_info": 0.10489855470382814,
+      "chi2": 154378.08329359922,
+      "rf_importance": 0.030013131698044156,
+      "mutual_info_rank": 5.0,
+      "chi2_rank": 2.0,
+      "rf_importance_rank": 6.0,
+      "avg_rank": 4.333333333333333
+    },
+    {
+      "feature": "num_digits_in_host",
+      "mutual_info": 0.09151894163371099,
+      "chi2": 110876.98623265134,
+      "rf_importance": 0.03056858316501074,
+      "mutual_info_rank": 9.0,
+      "chi2_rank": 3.0,
+      "rf_importance_rank": 5.0,
+      "avg_rank": 5.666666666666667
+    },
+    {
+      "feature": "has_www",
+      "mutual_info": 0.23396274299673792,
+      "chi2": 4863.715740077365,
+      "rf_importance": 0.22194335646834473,
+      "mutual_info_rank": 1.0,
+      "chi2_rank": 15.0,
+      "rf_importance_rank": 2.0,
+      "avg_rank": 6.0
+    },
+    {
+      "feature": "path_length",
+      "mutual_info": 0.09509621338503726,
+      "chi2": 24810.79870779752,
+      "rf_importance": 0.033790668229062217,
+      "mutual_info_rank": 7.0,
+      "chi2_rank": 8.0,
+      "rf_importance_rank": 4.0,
+      "avg_rank": 6.333333333333333
+    },
+    {
+      "feature": "is_https",
+      "mutual_info": 0.20413327281212168,
+      "chi2": 3794.2119586474187,
+      "rf_importance": 0.32062233043829347,
+      "mutual_info_rank": 2.0,
+      "chi2_rank": 18.0,
+      "rf_importance_rank": 1.0,
+      "avg_rank": 7.0
+    },
+    {
+      "feature": "domain_length",
+      "mutual_info": 0.07495991551502046,
+      "chi2": 21337.612104941843,
+      "rf_importance": 0.036387487656287854,
+      "mutual_info_rank": 11.0,
+      "chi2_rank": 9.0,
+      "rf_importance_rank": 3.0,
+      "avg_rank": 7.666666666666667
+    },
+    {
+      "feature": "longest_digit_run",
+      "mutual_info": 0.09155329157630443,
+      "chi2": 34751.7810762341,
+      "rf_importance": 0.017693377185836474,
+      "mutual_info_rank": 8.0,
+      "chi2_rank": 7.0,
+      "rf_importance_rank": 13.0,
+      "avg_rank": 9.333333333333334
+    },
+    {
+      "feature": "longest_token_length",
+      "mutual_info": 0.07382746415650532,
+      "chi2": 81094.34589691843,
+      "rf_importance": 0.02120952308803914,
+      "mutual_info_rank": 12.0,
+      "chi2_rank": 5.0,
+      "rf_importance_rank": 12.0,
+      "avg_rank": 9.666666666666666
+    },
+    {
+      "feature": "digit_ratio",
+      "mutual_info": 0.1084521467382149,
+      "chi2": 1651.5915393569253,
+      "rf_importance": 0.028764850783359882,
+      "mutual_info_rank": 4.0,
+      "chi2_rank": 19.0,
+      "rf_importance_rank": 8.0,
+      "avg_rank": 10.333333333333334
+    },
+    {
+      "feature": "url_length",
+      "mutual_info": 0.055219285793318695,
+      "chi2": 109092.27994530274,
+      "rf_importance": 0.015088742234634299,
+      "mutual_info_rank": 16.0,
+      "chi2_rank": 4.0,
+      "rf_importance_rank": 14.0,
+      "avg_rank": 11.333333333333334
+    },
+    {
+      "feature": "num_letters",
+      "mutual_info": 0.051586655685958105,
+      "chi2": 36523.76310717323,
+      "rf_importance": 0.013263603284990653,
+      "mutual_info_rank": 17.0,
+      "chi2_rank": 6.0,
+      "rf_importance_rank": 18.0,
+      "avg_rank": 13.666666666666666
+    },
+    {
+      "feature": "host_entropy",
+      "mutual_info": 0.12438099070799802,
+      "chi2": 388.1115493228372,
+      "rf_importance": 0.02392047242775894,
+      "mutual_info_rank": 3.0,
+      "chi2_rank": 29.0,
+      "rf_importance_rank": 11.0,
+      "avg_rank": 14.333333333333334
+    },
+    {
+      "feature": "num_hyphens_in_host",
+      "mutual_info": 0.047491359013152046,
+      "chi2": 16158.956260350713,
+      "rf_importance": 0.013197593800703263,
+      "mutual_info_rank": 18.0,
+      "chi2_rank": 10.0,
+      "rf_importance_rank": 19.0,
+      "avg_rank": 15.666666666666666
+    },
+    {
+      "feature": "query_length",
+      "mutual_info": 0.028067549969154504,
+      "chi2": 222336.68588705696,
+      "rf_importance": 0.0005571178858251648,
+      "mutual_info_rank": 21.0,
+      "chi2_rank": 1.0,
+      "rf_importance_rank": 30.0,
+      "avg_rank": 17.333333333333332
+    },
+    {
+      "feature": "longest_host_label",
+      "mutual_info": 0.027156395117069687,
+      "chi2": 10369.959534386773,
+      "rf_importance": 0.0102731757376947,
+      "mutual_info_rank": 22.0,
+      "chi2_rank": 11.0,
+      "rf_importance_rank": 22.0,
+      "avg_rank": 18.333333333333332
+    },
+    {
+      "feature": "num_other_special",
+      "mutual_info": 0.03903105235188109,
+      "chi2": 4663.582916307738,
+      "rf_importance": 0.01154192689095357,
+      "mutual_info_rank": 19.0,
+      "chi2_rank": 16.0,
+      "rf_importance_rank": 21.0,
+      "avg_rank": 18.666666666666668
+    },
+    {
+      "feature": "letter_ratio",
+      "mutual_info": 0.10263500256409697,
+      "chi2": 29.144617250237236,
+      "rf_importance": 0.01452094190679111,
+      "mutual_info_rank": 6.0,
+      "chi2_rank": 36.0,
+      "rf_importance_rank": 15.0,
+      "avg_rank": 19.0
+    },
+    {
+      "feature": "num_hyphens",
+      "mutual_info": 0.03427698903609411,
+      "chi2": 9545.765818014075,
+      "rf_importance": 0.005028935773071926,
+      "mutual_info_rank": 20.0,
+      "chi2_rank": 12.0,
+      "rf_importance_rank": 26.0,
+      "avg_rank": 19.333333333333332
+    },
+    {
+      "feature": "entropy",
+      "mutual_info": 0.08579922895990699,
+      "chi2": 276.07205730434407,
+      "rf_importance": 0.014123845770944481,
+      "mutual_info_rank": 10.0,
+      "chi2_rank": 32.0,
+      "rf_importance_rank": 16.0,
+      "avg_rank": 19.333333333333332
+    },
+    {
+      "feature": "num_tokens",
+      "mutual_info": 0.02482189306891258,
+      "chi2": 5241.706661506952,
+      "rf_importance": 0.008227450323816768,
+      "mutual_info_rank": 24.0,
+      "chi2_rank": 14.0,
+      "rf_importance_rank": 23.0,
+      "avg_rank": 20.333333333333332
+    },
+    {
+      "feature": "num_dots_in_host",
+      "mutual_info": 0.06390371472372358,
+      "chi2": 0.7503710814223954,
+      "rf_importance": 0.02453109746948119,
+      "mutual_info_rank": 14.0,
+      "chi2_rank": 44.0,
+      "rf_importance_rank": 10.0,
+      "avg_rank": 22.666666666666668
+    },
+    {
+      "feature": "num_subdomains",
+      "mutual_info": 0.06379344487705807,
+      "chi2": 0.15779398849763426,
+      "rf_importance": 0.026656047275572022,
+      "mutual_info_rank": 15.0,
+      "chi2_rank": 45.0,
+      "rf_importance_rank": 9.0,
+      "avg_rank": 23.0
+    },
+    {
+      "feature": "num_slashes",
+      "mutual_info": 0.023669889524245757,
+      "chi2": 21.777759148401927,
+      "rf_importance": 0.028968606774420837,
+      "mutual_info_rank": 25.0,
+      "chi2_rank": 39.0,
+      "rf_importance_rank": 7.0,
+      "avg_rank": 23.666666666666668
+    },
+    {
+      "feature": "common_tld",
+      "mutual_info": 0.02545601280007026,
+      "chi2": 780.4853574740479,
+      "rf_importance": 0.004624455126020617,
+      "mutual_info_rank": 23.0,
+      "chi2_rank": 25.0,
+      "rf_importance_rank": 27.0,
+      "avg_rank": 25.0
+    },
+    {
+      "feature": "special_ratio",
+      "mutual_info": 0.06518891148978279,
+      "chi2": 15.053109329938522,
+      "rf_importance": 0.007721547948706984,
+      "mutual_info_rank": 13.0,
+      "chi2_rank": 41.0,
+      "rf_importance_rank": 24.0,
+      "avg_rank": 26.0
+    },
+    {
+      "feature": "num_ampersand",
+      "mutual_info": 0.008752550252776548,
+      "chi2": 5368.675543273458,
+      "rf_importance": 4.3842573794877624e-05,
+      "mutual_info_rank": 29.0,
+      "chi2_rank": 13.0,
+      "rf_importance_rank": 38.0,
+      "avg_rank": 26.666666666666668
+    },
+    {
+      "feature": "brand_in_subdomain_or_path",
+      "mutual_info": 0.005351337609616591,
+      "chi2": 1305.141459085423,
+      "rf_importance": 0.0006405864263723431,
+      "mutual_info_rank": 32.0,
+      "chi2_rank": 21.0,
+      "rf_importance_rank": 29.0,
+      "avg_rank": 27.333333333333332
+    },
+    {
+      "feature": "num_equals",
+      "mutual_info": 0.011285317101414005,
+      "chi2": 1486.9101731390633,
+      "rf_importance": 0.0002460281884105336,
+      "mutual_info_rank": 28.0,
+      "chi2_rank": 20.0,
+      "rf_importance_rank": 35.0,
+      "avg_rank": 27.666666666666668
+    },
+    {
+      "feature": "query_params",
+      "mutual_info": 0.0062956940623084545,
+      "chi2": 1256.7248224499665,
+      "rf_importance": 0.00033703722818654945,
+      "mutual_info_rank": 30.0,
+      "chi2_rank": 22.0,
+      "rf_importance_rank": 32.0,
+      "avg_rank": 28.0
+    },
+    {
+      "feature": "path_depth",
+      "mutual_info": 0.022399341706618392,
+      "chi2": 21.016079478016827,
+      "rf_importance": 0.011986187306589883,
+      "mutual_info_rank": 26.0,
+      "chi2_rank": 40.0,
+      "rf_importance_rank": 20.0,
+      "avg_rank": 28.666666666666668
+    },
+    {
+      "feature": "tld_length",
+      "mutual_info": 0.019509095656513598,
+      "chi2": 28.44608660607513,
+      "rf_importance": 0.006257774506913098,
+      "mutual_info_rank": 27.0,
+      "chi2_rank": 37.0,
+      "rf_importance_rank": 25.0,
+      "avg_rank": 29.666666666666668
+    },
+    {
+      "feature": "has_trailing_slash",
+      "mutual_info": 0.004868342390674352,
+      "chi2": 27.83243541770764,
+      "rf_importance": 0.013521561043295776,
+      "mutual_info_rank": 34.0,
+      "chi2_rank": 38.0,
+      "rf_importance_rank": 17.0,
+      "avg_rank": 29.666666666666668
+    },
+    {
+      "feature": "num_suspicious_words",
+      "mutual_info": 0.005561060201529466,
+      "chi2": 319.6637905843592,
+      "rf_importance": 0.0004775331248437918,
+      "mutual_info_rank": 31.0,
+      "chi2_rank": 31.0,
+      "rf_importance_rank": 31.0,
+      "avg_rank": 31.0
+    },
+    {
+      "feature": "num_at",
+      "mutual_info": 0.0033018752324038836,
+      "chi2": 1151.0054013314907,
+      "rf_importance": 0.00031673964102079516,
+      "mutual_info_rank": 37.0,
+      "chi2_rank": 23.0,
+      "rf_importance_rank": 33.0,
+      "avg_rank": 31.0
+    },
+    {
+      "feature": "num_underscore",
+      "mutual_info": 0.005068962321504333,
+      "chi2": 879.2861988771197,
+      "rf_importance": 7.350481698914685e-05,
+      "mutual_info_rank": 33.0,
+      "chi2_rank": 24.0,
+      "rf_importance_rank": 37.0,
+      "avg_rank": 31.333333333333332
+    },
+    {
+      "feature": "has_path",
+      "mutual_info": 0.00392631543767763,
+      "chi2": 42.333565001084196,
+      "rf_importance": 0.0022624541541946598,
+      "mutual_info_rank": 35.0,
+      "chi2_rank": 34.0,
+      "rf_importance_rank": 28.0,
+      "avg_rank": 32.333333333333336
+    },
+    {
+      "feature": "num_percent",
+      "mutual_info": 0.00274687079862046,
+      "chi2": 4104.984298454968,
+      "rf_importance": 2.6821589621958446e-19,
+      "mutual_info_rank": 38.0,
+      "chi2_rank": 17.0,
+      "rf_importance_rank": 44.0,
+      "avg_rank": 33.0
+    },
+    {
+      "feature": "has_obfuscation",
+      "mutual_info": 0.003355743665086175,
+      "chi2": 583.5516894862454,
+      "rf_importance": 3.69119816255987e-18,
+      "mutual_info_rank": 36.0,
+      "chi2_rank": 26.0,
+      "rf_importance_rank": 42.0,
+      "avg_rank": 34.666666666666664
+    },
+    {
+      "feature": "is_shortener",
+      "mutual_info": 0.0024099138526172403,
+      "chi2": 402.4494410249969,
+      "rf_importance": 4.383671257430036e-05,
+      "mutual_info_rank": 39.0,
+      "chi2_rank": 28.0,
+      "rf_importance_rank": 39.0,
+      "avg_rank": 35.333333333333336
+    },
+    {
+      "feature": "num_qmark",
+      "mutual_info": 0.0019590507523998824,
+      "chi2": 29.594328884379763,
+      "rf_importance": 0.00030102594459906727,
+      "mutual_info_rank": 41.0,
+      "chi2_rank": 35.0,
+      "rf_importance_rank": 34.0,
+      "avg_rank": 36.666666666666664
+    },
+    {
+      "feature": "num_hash",
+      "mutual_info": 0.0,
+      "chi2": 531.2332621529958,
+      "rf_importance": 3.498524764224097e-05,
+      "mutual_info_rank": 44.0,
+      "chi2_rank": 27.0,
+      "rf_importance_rank": 40.0,
+      "avg_rank": 37.0
+    },
+    {
+      "feature": "has_punycode",
+      "mutual_info": 0.0019688600835314762,
+      "chi2": 84.51438261524936,
+      "rf_importance": 4.582709653436236e-08,
+      "mutual_info_rank": 40.0,
+      "chi2_rank": 33.0,
+      "rf_importance_rank": 41.0,
+      "avg_rank": 38.0
+    },
+    {
+      "feature": "is_ip",
+      "mutual_info": 0.0008254227113615453,
+      "chi2": 386.35146338399693,
+      "rf_importance": 1.5388099426503264e-18,
+      "mutual_info_rank": 43.0,
+      "chi2_rank": 30.0,
+      "rf_importance_rank": 43.0,
+      "avg_rank": 38.666666666666664
+    },
+    {
+      "feature": "has_query",
+      "mutual_info": 0.0018146835993946286,
+      "chi2": 3.0710383979825373,
+      "rf_importance": 0.00021798791381118403,
+      "mutual_info_rank": 42.0,
+      "chi2_rank": 43.0,
+      "rf_importance_rank": 36.0,
+      "avg_rank": 40.333333333333336
+    },
+    {
+      "feature": "has_port",
+      "mutual_info": 0.0,
+      "chi2": 12.073483230749904,
+      "rf_importance": 0.0,
+      "mutual_info_rank": 44.0,
+      "chi2_rank": 42.0,
+      "rf_importance_rank": 45.0,
+      "avg_rank": 43.666666666666664
+    }
+  ]
+}

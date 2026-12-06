@@ -1,0 +1,4 @@
+split,rows,phishing,legitimate,phishing_pct,legitimate_pct
+train,164759,70364,94395,42.7072,57.2928
+val,35305,15078,20227,42.7078,57.2922
+test,35306,15078,20228,42.7066,57.2934

@@ -1,0 +1,120 @@
+{
+  "test": "Mann-Whitney U (two-sided, asymptotic) on the training partition",
+  "features": [
+    {
+      "feature": "URLLength",
+      "n_phishing": 70364,
+      "n_legitimate": 94395,
+      "median_phishing": 34.0,
+      "median_legitimate": 26.0,
+      "mann_whitney_u": 4859436710.5,
+      "p_value": 0.0,
+      "cliffs_delta": 0.46324286517386004,
+      "effect_size": "medium"
+    },
+    {
+      "feature": "DomainLength",
+      "n_phishing": 70364,
+      "n_legitimate": 94395,
+      "median_phishing": 22.0,
+      "median_legitimate": 19.0,
+      "mann_whitney_u": 4146364516.5,
+      "p_value": 0.0,
+      "cliffs_delta": 0.24852707353285464,
+      "effect_size": "small"
+    },
+    {
+      "feature": "path_length",
+      "n_phishing": 70364,
+      "n_legitimate": 94395,
+      "median_phishing": 1.0,
+      "median_legitimate": 0.0,
+      "mann_whitney_u": 5299004917.5,
+      "p_value": 0.0,
+      "cliffs_delta": 0.5956028651014724,
+      "effect_size": "large"
+    },
+    {
+      "feature": "num_digits",
+      "n_phishing": 70364,
+      "n_legitimate": 94395,
+      "median_phishing": 0.0,
+      "median_legitimate": 0.0,
+      "mann_whitney_u": 4840823703.5,
+      "p_value": 0.0,
+      "cliffs_delta": 0.4576382341611065,
+      "effect_size": "medium"
+    },
+    {
+      "feature": "num_slashes",
+      "n_phishing": 70364,
+      "n_legitimate": 94395,
+      "median_phishing": 3.0,
+      "median_legitimate": 2.0,
+      "mann_whitney_u": 5299052115.0,
+      "p_value": 0.0,
+      "cliffs_delta": 0.5956170769143312,
+      "effect_size": "large"
+    },
+    {
+      "feature": "num_subdomains",
+      "n_phishing": 70364,
+      "n_legitimate": 94395,
+      "median_phishing": 1.0,
+      "median_legitimate": 1.0,
+      "mann_whitney_u": 3196391274.5,
+      "p_value": 8.764446074839428e-68,
+      "cliffs_delta": -0.03752286420150375,
+      "effect_size": "negligible"
+    },
+    {
+      "feature": "num_suspicious_words",
+      "n_phishing": 70364,
+      "n_legitimate": 94395,
+      "median_phishing": 0.0,
+      "median_legitimate": 0.0,
+      "mann_whitney_u": 3600866034.0,
+      "p_value": 0.0,
+      "cliffs_delta": 0.0842700186448686,
+      "effect_size": "negligible"
+    },
+    {
+      "feature": "entropy",
+      "n_phishing": 70364,
+      "n_legitimate": 94395,
+      "median_phishing": 4.05869069550801,
+      "median_legitimate": 3.8667292966721747,
+      "mann_whitney_u": 4706794859.0,
+      "p_value": 0.0,
+      "cliffs_delta": 0.4172803157179332,
+      "effect_size": "medium"
+    },
+    {
+      "feature": "special_ratio",
+      "n_phishing": 70364,
+      "n_legitimate": 94395,
+      "median_phishing": 0.19230769230769232,
+      "median_legitimate": 0.19230769230769232,
+      "mann_whitney_u": 3045062679.0,
+      "p_value": 8.482634418091031e-184,
+      "cliffs_delta": -0.08308997431196197,
+      "effect_size": "negligible"
+    }
+  ],
+  "chi_square_https_vs_class": {
+    "contingency": {
+      "0": {
+        "0.0": 0,
+        "1.0": 94395
+      },
+      "1": {
+        "0.0": 36199,
+        "1.0": 34165
+      }
+    },
+    "chi2": 62232.51994269495,
+    "dof": 1,
+    "p_value": 0.0,
+    "cramers_v": 0.6145880615831403
+  }
+}

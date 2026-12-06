@@ -1,0 +1,9 @@
+{
+  "threshold": 0.09,
+  "policy": "maximise F2 (recall-weighted) on the validation partition",
+  "calibrated": true,
+  "calibration": {
+    "method": "isotonic regression fitted on the validation partition",
+    "validation_rows": 35305
+  }
+}

@@ -1,0 +1,12 @@
+{
+  "threshold": 0.09,
+  "n_legitimate": 20228,
+  "n_phishing": 15078,
+  "legit_original_fpr": 0.002471821237888076,
+  "legit_deep_link_fpr": 0.0003460549733043306,
+  "phish_original_recall": 0.9950921872927444,
+  "phish_host_only_recall": 0.9858734580183048,
+  "legit_deep_link_mean_score": 0.0018812386609073685,
+  "phish_host_only_mean_score": 0.9847984131751354,
+  "note": "Synthetic stress test on held-out test rows. Legit deep links append a harmless path; phishing host-only rows remove the path/query. Never used for training or threshold selection."
+}

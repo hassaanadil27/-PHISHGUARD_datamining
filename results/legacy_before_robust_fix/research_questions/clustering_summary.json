@@ -1,0 +1,44 @@
+{
+  "best_k": 2,
+  "explained_variance": [
+    0.31788577072747454,
+    0.13200797595234037
+  ],
+  "choice": [
+    {
+      "k": 2,
+      "n": 15000,
+      "inertia": 455997.4952704211,
+      "silhouette": 0.5450006517483564,
+      "smallest_cluster": 931
+    },
+    {
+      "k": 3,
+      "n": 15000,
+      "inertia": 386167.20198192535,
+      "silhouette": 0.24323230970923884,
+      "smallest_cluster": 588
+    },
+    {
+      "k": 4,
+      "n": 15000,
+      "inertia": 343716.3656211026,
+      "silhouette": 0.24421689694094123,
+      "smallest_cluster": 434
+    },
+    {
+      "k": 5,
+      "n": 15000,
+      "inertia": 317785.32666634175,
+      "silhouette": 0.1858026801755191,
+      "smallest_cluster": 417
+    },
+    {
+      "k": 6,
+      "n": 15000,
+      "inertia": 297731.14592225675,
+      "silhouette": 0.18882596125549297,
+      "smallest_cluster": 338
+    }
+  ]
+}

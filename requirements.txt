@@ -1,6 +1,17 @@
-streamlit
-pandas
-numpy
-matplotlib
-joblib
-scikit-learn==1.6.1
+# PhishGuard — DS-311 Data Mining, Group 4
+# Versions pinned to the environment used for the reported results.
+# Core runtime
+streamlit==1.57.0
+pandas==3.0.2
+numpy==2.4.4
+scipy==1.17.1
+matplotlib==3.10.9
+seaborn==0.13.2
+plotly==7.0.0
+joblib==1.5.3
+scikit-learn==1.8.0
+xgboost==3.4.0
+pyarrow==24.0.0
+
+# Testing
+pytest>=8

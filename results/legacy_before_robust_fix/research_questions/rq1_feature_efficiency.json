@@ -1,0 +1,101 @@
+{
+  "question": "How few features are needed, and which matter most?",
+  "table": [
+    {
+      "k": 5,
+      "features": "path_length, num_slashes, num_digits, has_www, num_other_special",
+      "roc_auc": 0.8650590699395264,
+      "pr_auc": 0.8620041362609411,
+      "precision_at_0.5": 0.9792016414847976,
+      "recall_at_0.5": 0.6963125082902242,
+      "f1_at_0.5": 0.813875968992248,
+      "precision_tuned": 0.42707831751876507,
+      "recall_tuned": 1.0,
+      "f1_tuned": 0.5985352202131672,
+      "threshold": 0.05,
+      "fit_seconds": 2.452944100019522
+    },
+    {
+      "k": 10,
+      "features": "path_length, num_slashes, num_digits, has_www, num_other_special, url_length, longest_digit_run, is_https, num_letters, has_trailing_slash",
+      "roc_auc": 0.9975063094233284,
+      "pr_auc": 0.9981889371479722,
+      "precision_at_0.5": 0.9997999599919984,
+      "recall_at_0.5": 0.9944289693593314,
+      "f1_at_0.5": 0.9971072319201995,
+      "precision_tuned": 0.9979385556589973,
+      "recall_tuned": 0.9952911526727682,
+      "f1_tuned": 0.9966130960286891,
+      "threshold": 0.12,
+      "fit_seconds": 0.9369463000912219
+    },
+    {
+      "k": 15,
+      "features": "path_length, num_slashes, num_digits, has_www, num_other_special, url_length, longest_digit_run, is_https, num_letters, has_trailing_slash, num_tokens, num_digits_in_host, digit_ratio, path_depth, domain_length",
+      "roc_auc": 0.9975018026104077,
+      "pr_auc": 0.9981896209454257,
+      "precision_at_0.5": 0.9996666444429628,
+      "recall_at_0.5": 0.9944289693593314,
+      "f1_at_0.5": 0.9970409282840709,
+      "precision_tuned": 0.9978721989493983,
+      "recall_tuned": 0.9952911526727682,
+      "f1_tuned": 0.9965800046485374,
+      "threshold": 0.12,
+      "fit_seconds": 1.036660199984908
+    },
+    {
+      "k": 20,
+      "features": "path_length, num_slashes, num_digits, has_www, num_other_special, url_length, longest_digit_run, is_https, num_letters, has_trailing_slash, num_tokens, num_digits_in_host, digit_ratio, path_depth, domain_length, longest_token_length, has_path, entropy, num_hyphens, letter_ratio",
+      "roc_auc": 0.9976446074289864,
+      "pr_auc": 0.9982671247926224,
+      "precision_at_0.5": 0.999400399733511,
+      "recall_at_0.5": 0.9948932219127206,
+      "f1_at_0.5": 0.9971417176282904,
+      "precision_tuned": 0.9993339549753564,
+      "recall_tuned": 0.9950921872927444,
+      "f1_tuned": 0.9972085604147282,
+      "threshold": 0.23,
+      "fit_seconds": 1.2040201999479905
+    },
+    {
+      "k": 30,
+      "features": "path_length, num_slashes, num_digits, has_www, num_other_special, url_length, longest_digit_run, is_https, num_letters, has_trailing_slash, num_tokens, num_digits_in_host, digit_ratio, path_depth, domain_length, longest_token_length, has_path, entropy, num_hyphens, letter_ratio, longest_host_label, num_hyphens_in_host, query_length, special_ratio, host_entropy, num_suspicious_words, common_tld, num_equals, num_dots_in_host, num_subdomains",
+      "roc_auc": 0.9981303398888459,
+      "pr_auc": 0.998541262169903,
+      "precision_at_0.5": 0.999666799946688,
+      "recall_at_0.5": 0.9948932219127206,
+      "f1_at_0.5": 0.9972742986305012,
+      "precision_tuned": 0.9992674480554076,
+      "recall_tuned": 0.9951585090860857,
+      "f1_tuned": 0.9972087459294211,
+      "threshold": 0.26,
+      "fit_seconds": 1.8362510999431834
+    },
+    {
+      "k": 45,
+      "features": "path_length, num_slashes, num_digits, has_www, num_other_special, url_length, longest_digit_run, is_https, num_letters, has_trailing_slash, num_tokens, num_digits_in_host, digit_ratio, path_depth, domain_length, longest_token_length, has_path, entropy, num_hyphens, letter_ratio, longest_host_label, num_hyphens_in_host, query_length, special_ratio, host_entropy, num_suspicious_words, common_tld, num_equals, num_dots_in_host, num_subdomains, has_query, query_params, tld_length, brand_in_subdomain_or_path, num_ampersand, num_qmark, num_percent, num_underscore, num_at, has_punycode, has_obfuscation, is_shortener, is_ip, num_hash, has_port",
+      "roc_auc": 0.9981346499693002,
+      "pr_auc": 0.9985604336802151,
+      "precision_at_0.5": 0.9998000533191149,
+      "recall_at_0.5": 0.9948932219127206,
+      "f1_at_0.5": 0.9973406023535669,
+      "precision_tuned": 0.9994671284886432,
+      "recall_tuned": 0.9951585090860857,
+      "f1_tuned": 0.9973081652321292,
+      "threshold": 0.33,
+      "fit_seconds": 2.276907999999821
+    }
+  ],
+  "top_10_features": [
+    "path_length",
+    "num_slashes",
+    "num_digits",
+    "has_www",
+    "num_other_special",
+    "url_length",
+    "longest_digit_run",
+    "is_https",
+    "num_letters",
+    "has_trailing_slash"
+  ]
+}

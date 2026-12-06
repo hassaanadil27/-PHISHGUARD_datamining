@@ -1,0 +1,84 @@
+{
+  "question": "How much of URL-only performance comes from the HTTPS flag?",
+  "table": [
+    {
+      "configuration": "19 features + IsHTTPS",
+      "n_features": 19,
+      "val_roc_auc": 0.9982574110284144,
+      "val_pr_auc": 0.9986902505668438,
+      "recall_at_0.5": 0.9942963257726488,
+      "precision_at_0.5": 0.9997332622032542,
+      "threshold": 0.11,
+      "recall_tuned": 0.9952911526727682,
+      "precision_tuned": 0.9978058510638298,
+      "missed_per_1000": 4.708847327231728,
+      "fit_seconds": 5.3969710998935625
+    },
+    {
+      "configuration": "19 features - IsHTTPS",
+      "n_features": 18,
+      "val_roc_auc": 0.99856505634126,
+      "val_pr_auc": 0.9988845093399964,
+      "recall_at_0.5": 0.9941636821859664,
+      "precision_at_0.5": 0.9988671953088558,
+      "threshold": 0.3,
+      "recall_tuned": 0.9951585090860856,
+      "precision_tuned": 0.9971424774056352,
+      "missed_per_1000": 4.8414909139143125,
+      "fit_seconds": 6.145341800060123
+    },
+    {
+      "configuration": "45 features + is_https",
+      "n_features": 45,
+      "val_roc_auc": 0.9982996363734802,
+      "val_pr_auc": 0.9987201346466902,
+      "recall_at_0.5": 0.9950921872927444,
+      "precision_at_0.5": 0.9999333555481508,
+      "threshold": 0.23,
+      "recall_tuned": 0.9953574744661096,
+      "precision_tuned": 0.9994006792302058,
+      "missed_per_1000": 4.642525533890437,
+      "fit_seconds": 3.805875899968669
+    },
+    {
+      "configuration": "45 features - is_https",
+      "n_features": 44,
+      "val_roc_auc": 0.9983089664107052,
+      "val_pr_auc": 0.9987300101386132,
+      "recall_at_0.5": 0.9950258654994032,
+      "precision_at_0.5": 0.99966684434968,
+      "threshold": 0.31,
+      "recall_tuned": 0.9954237962594508,
+      "precision_tuned": 0.9993341767095012,
+      "missed_per_1000": 4.576203740549144,
+      "fit_seconds": 12.132575800060296
+    },
+    {
+      "configuration": "33 bundle features + is_https",
+      "n_features": 33,
+      "val_roc_auc": 0.998264973752315,
+      "val_pr_auc": 0.9986920754798639,
+      "recall_at_0.5": 0.9950921872927444,
+      "precision_at_0.5": 0.9998000932897981,
+      "threshold": 0.26,
+      "recall_tuned": 0.9954237962594509,
+      "precision_tuned": 0.9995338305807139,
+      "missed_per_1000": 4.576203740549144,
+      "fit_seconds": 5.088691300014034
+    },
+    {
+      "configuration": "33 bundle features - is_https",
+      "n_features": 32,
+      "val_roc_auc": 0.9984197644964171,
+      "val_pr_auc": 0.9988096714495014,
+      "recall_at_0.5": 0.9952911526727682,
+      "precision_at_0.5": 0.9996003463664824,
+      "threshold": 0.32,
+      "recall_tuned": 0.9954237962594509,
+      "precision_tuned": 0.9994672704268496,
+      "missed_per_1000": 4.576203740549144,
+      "fit_seconds": 8.131624500034377
+    }
+  ],
+  "note": "HistGradientBoosting trained on the training partition, scored on validation only."
+}

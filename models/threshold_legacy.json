@@ -1,0 +1,25 @@
+{
+  "threshold": 0.07,
+  "policy": "maximise F2 on the validation split",
+  "validation_metrics_at_threshold": {
+    "n": 35305,
+    "n_phishing": 15078,
+    "n_legitimate": 20227,
+    "threshold": 0.07,
+    "accuracy": 0.9992918850021243,
+    "precision": 0.9989393437189261,
+    "recall": 0.9994031038599284,
+    "f1": 0.9991711699764613,
+    "roc_auc": 0.9999863369301996,
+    "pr_auc": 0.9999830578205462,
+    "brier": 0.0012857424781969001,
+    "tn": 20211,
+    "fp": 16,
+    "fn": 9,
+    "tp": 15069,
+    "false_positive_rate": 0.0007910219014188955,
+    "false_negative_rate": 0.0005968961400716276,
+    "missed_phish_per_1000": 0.5968961400716275,
+    "false_alarms_per_1000": 0.7910219014188955
+  }
+}

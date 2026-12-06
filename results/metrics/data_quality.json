@@ -1,0 +1,63 @@
+{
+  "split_validation": {
+    "sizes": {
+      "train": 164759,
+      "val": 35305,
+      "test": 35306
+    },
+    "phishing_rate": {
+      "train": 0.427072,
+      "val": 0.427078,
+      "test": 0.427066
+    },
+    "max_phishing_rate_gap": 1.2e-05,
+    "url_overlaps": {
+      "train_val": 0,
+      "train_test": 0,
+      "val_test": 0
+    },
+    "index_overlaps": null,
+    "duplicate_urls_within_split": {
+      "train": 0,
+      "val": 0,
+      "test": 0
+    },
+    "shared_registered_domains_train_test": 2364,
+    "seed": 42,
+    "method": "stratified 70/15/15 on is_phishing after URL de-duplication"
+  },
+  "raw_dataset": {
+    "rows": 235795,
+    "columns": 56,
+    "missing_values": 0,
+    "duplicate_url_rows": 425,
+    "conflicting_label_urls": 0,
+    "class_counts_label": {
+      "1": 134850,
+      "0": 100945
+    }
+  },
+  "cleaned_dataset": {
+    "rows": 235370,
+    "columns": 58,
+    "missing_value_columns": {},
+    "duplicate_urls": 0,
+    "conflicting_label_urls": 0,
+    "infinite_value_columns": {},
+    "class_counts_is_phishing": {
+      "0": 134850,
+      "1": 100520
+    },
+    "original_label_counts": {
+      "0": 100520,
+      "1": 134850
+    }
+  },
+  "cleaning_policy": [
+    "Derive is_phishing = 1 - label; label is never overwritten.",
+    "Drop URLs that carry more than one original label (none found).",
+    "Drop exact duplicate URLs, keeping the first occurrence.",
+    "Missing/infinite values are checked; the source has none.",
+    "Cleaning is performed before the train/validation/test split."
+  ]
+}

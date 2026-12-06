@@ -1,0 +1,18 @@
+{
+  "generated_at": "2026-12-05T18:14:05+00:00",
+  "source": "data/splits/test_urls.csv (untouched held-out test partition)",
+  "model": "models/phishguard_bundle.joblib",
+  "threshold": 0.09,
+  "n": 240,
+  "actual_phishing": 120,
+  "actual_legitimate": 120,
+  "predicted_phishing": 121,
+  "predicted_legitimate": 119,
+  "risk_counts": {
+    "High": 121,
+    "Low": 118,
+    "Medium": 1
+  },
+  "correct": 239,
+  "note": "Benchmark activity only. These are not user scans and are never used for training."
+}

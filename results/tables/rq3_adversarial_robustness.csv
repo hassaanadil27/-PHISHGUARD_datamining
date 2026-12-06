@@ -1,0 +1,16 @@
+transformation,family,semantics,legit_applicable,n_phishing,original_recall,modified_recall,recall_drop,evasion_rate,detection_degradation_pct,legit_modified_fpr,legit_original_fpr
+force_https,cue-reducing,changes HTTP to HTTPS; domain preserved; server may not support HTTPS,False,2000,0.994,0.692,0.30200000000000005,0.30800000000000005,30.200000000000003,,0.0026666666666666666
+drop_path_query,cue-reducing,removes path/query; domain preserved; page content changes,True,2000,0.994,0.988,0.006000000000000005,0.01200000000000001,0.6000000000000005,0.0026666666666666666,0.0026666666666666666
+shorten_path,cue-reducing,keeps only the first path segment; domain preserved,True,2000,0.994,0.994,0.0,0.006000000000000005,0.0,0.0026666666666666666,0.0026666666666666666
+strip_suspicious_words,cue-reducing,removes suspicious path words; domain preserved,True,2000,0.994,0.994,0.0,0.006000000000000005,0.0,0.0026666666666666666,0.0026666666666666666
+char_substitution,cue-adding,substitutes characters in the path; same host,True,2000,0.994,0.9985,-0.0045000000000000595,0.0014999999999999458,-0.45000000000000595,0.21533333333333332,0.0026666666666666666
+add_subdomain,cue-adding,adds a sub-domain; same registered domain; reachability not guaranteed,False,2000,0.994,1.0,-0.006000000000000005,0.0,-0.6000000000000005,,0.0026666666666666666
+add_brand_token,cue-adding,adds a brand token to the path; same host and registered domain,True,2000,0.994,1.0,-0.006000000000000005,0.0,-0.6000000000000005,1.0,0.0026666666666666666
+add_hyphen_subdomain,cue-adding,adds a hyphenated sub-domain; same registered domain; reachability not guaranteed,False,2000,0.994,1.0,-0.006000000000000005,0.0,-0.6000000000000005,,0.0026666666666666666
+add_prefix_suffix,cue-adding,adds a harmless path prefix/suffix; same host,True,2000,0.994,1.0,-0.006000000000000005,0.0,-0.6000000000000005,1.0,0.0026666666666666666
+add_suspicious_words,cue-adding,appends suspicious words to the path; same host,True,2000,0.994,1.0,-0.006000000000000005,0.0,-0.6000000000000005,1.0,0.0026666666666666666
+url_encode,cue-adding,percent-encodes path characters; same host and registered domain,True,2000,0.994,1.0,-0.006000000000000005,0.0,-0.6000000000000005,1.0,0.0026666666666666666
+add_query,cue-adding,adds query parameters; same host and registered domain,True,2000,0.994,1.0,-0.006000000000000005,0.0,-0.6000000000000005,0.9666666666666667,0.0026666666666666666
+modify_path,cue-adding,changes the path; same host and registered domain,True,2000,0.994,1.0,-0.006000000000000005,0.0,-0.6000000000000005,0.9993333333333333,0.0026666666666666666
+increase_length,cue-adding,adds a long path segment; same host,True,2000,0.994,1.0,-0.006000000000000005,0.0,-0.6000000000000005,1.0,0.0026666666666666666
+remove_www,cue-reducing,removes www.; registered domain preserved; host may differ,False,2000,0.994,1.0,-0.006000000000000005,0.0,-0.6000000000000005,,0.0026666666666666666

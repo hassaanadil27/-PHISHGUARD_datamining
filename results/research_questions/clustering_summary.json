@@ -1,0 +1,45 @@
+{
+  "best_k": 2,
+  "explained_variance": [
+    0.31955693563841053,
+    0.13266578273919424
+  ],
+  "choice": [
+    {
+      "k": 2,
+      "n": 15000,
+      "inertia": 454840.0320774194,
+      "silhouette": 0.5538832326778758,
+      "smallest_cluster": 840
+    },
+    {
+      "k": 3,
+      "n": 15000,
+      "inertia": 384848.3119795101,
+      "silhouette": 0.23847241137493114,
+      "smallest_cluster": 484
+    },
+    {
+      "k": 4,
+      "n": 15000,
+      "inertia": 342033.7001745837,
+      "silhouette": 0.2396302860134447,
+      "smallest_cluster": 418
+    },
+    {
+      "k": 5,
+      "n": 15000,
+      "inertia": 316715.4791203733,
+      "silhouette": 0.1843740127025689,
+      "smallest_cluster": 378
+    },
+    {
+      "k": 6,
+      "n": 15000,
+      "inertia": 297321.93620000075,
+      "silhouette": 0.19206152068259194,
+      "smallest_cluster": 324
+    }
+  ],
+  "note": "Exploratory groupings, not ground-truth phishing categories."
+}

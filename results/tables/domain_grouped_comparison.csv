@@ -1,0 +1,2 @@
+protocol,train_rows,val_rows,test_rows,threshold,test_roc_auc,test_pr_auc,test_precision,test_recall,test_f1,deep_link_fpr,host_only_recall
+domain-grouped,166442,32169,36759,0.05,0.9982590397904187,0.9983805813789279,0.9968267529138951,0.994762803726935,0.9957937088514996,0.0006,0.989

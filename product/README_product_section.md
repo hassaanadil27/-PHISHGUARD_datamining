@@ -1,6 +1,6 @@
 ## Product Lead (Hassaan): URL-text model, robustness test and app
 
-Notebook: `notebooks/04_product_lead.ipynb` (runs top to bottom in Colab, seed 42). Files are in `product/`.
+Notebook: `notebooks/product.ipynb` (cumulative Ayesha → Sara → Hassaan; run top to bottom in Colab, seed 42). Files are in `product/`.
 
 - URL-text model on 33 features built from the raw URL string; model used in the app: **both**.
 - 5-fold CV: ROC-AUC 0.9990, phishing recall 0.9956, about 4.4 missed phishing and 0.0 false alarms per 1,000.

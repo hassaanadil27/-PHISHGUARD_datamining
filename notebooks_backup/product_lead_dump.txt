@@ -1,0 +1,1481 @@
+====================================================================================================
+CELL 0 [markdown] exec=None
+<a href="https://colab.research.google.com/github/ayeshaalamexe/ds311-phishguard/blob/main/notebooks/03_mining_lead.ipynb" target="_parent"><img src="https://colab.research.google.com/assets/colab-badge.svg" alt="Open In Colab"/></a>
+====================================================================================================
+CELL 1 [code] exec=1
+!pip install ucimlrepo -q
+====================================================================================================
+CELL 2 [code] exec=2
+import warnings
+warnings.filterwarnings("ignore")
+
+import numpy as np
+import pandas as pd
+import matplotlib.pyplot as plt
+import seaborn as sns
+from scipy import stats
+
+from sklearn.model_selection import train_test_split, cross_val_score, StratifiedKFold
+from sklearn.tree import DecisionTreeClassifier
+from sklearn.naive_bayes import GaussianNB
+from sklearn.metrics import classification_report, confusion_matrix, roc_auc_score
+
+pd.set_option("display.max_rows", 100)
+SEED = 42
+====================================================================================================
+CELL 3 [code] exec=3
+from ucimlrepo import fetch_ucirepo
+
+d = fetch_ucirepo(id=967)
+X = d.data.features
+y = d.data.targets
+df = pd.concat([X, y], axis=1)
+
+LABEL = "label"
+print(df.shape)
+print(df[LABEL].value_counts())
+df.head()
+====================================================================================================
+CELL 4 [code] exec=4
+info = pd.DataFrame({
+    "dtype": df.dtypes.astype(str),
+    "n_unique": df.nunique(),
+    "missing": df.isna().sum(),
+    "example": df.iloc[0].astype(str)
+})
+info
+====================================================================================================
+CELL 5 [code] exec=5
+print("Missing values:", df.isna().sum().sum())
+print("Duplicate rows:", df.duplicated().sum())
+print("Duplicate URLs:", df["URL"].duplicated().sum())
+
+dup = df[df["URL"].duplicated(keep=False)]
+print("Rows with a repeated URL:", len(dup))
+
+labels_per_url = dup.groupby("URL")[LABEL].nunique()
+print("URLs with conflicting labels:", (labels_per_url > 1).sum())
+print(dup[LABEL].value_counts())
+====================================================================================================
+CELL 6 [code] exec=6
+before = len(df)
+df_clean = df.drop_duplicates(subset="URL", keep="first").reset_index(drop=True)
+print(before, "->", len(df_clean), "rows. Removed:", before - len(df_clean))
+print(df_clean[LABEL].value_counts())
+
+df_clean["is_phish"] = (df_clean[LABEL] == 0).astype(int)
+====================================================================================================
+CELL 7 [code] exec=7
+text_cols = df_clean.select_dtypes(include="object").columns.tolist()
+print("Text columns:", text_cols)
+
+num_cols = []
+for c in df_clean.select_dtypes("number").columns:
+    if c != LABEL and c != "is_phish":
+        num_cols.append(c)
+print("Number of numeric features:", len(num_cols))
+
+const = [c for c in num_cols if df_clean[c].nunique() <= 1]
+print("Constant columns:", const)
+====================================================================================================
+CELL 8 [code] exec=8
+counts = df_clean[LABEL].value_counts()
+print(df_clean[LABEL].value_counts(normalize=True).round(3))
+
+counts.plot(kind="bar", title="Class balance (1 = legitimate, 0 = phishing)")
+plt.ylabel("number of rows")
+plt.show()
+====================================================================================================
+CELL 9 [code] exec=9
+group_a = ["URLLength", "DomainLength", "IsDomainIP", "TLDLength", "NoOfSubDomain",
+           "CharContinuationRate", "HasObfuscation", "NoOfObfuscatedChar", "ObfuscationRatio",
+           "NoOfLettersInURL", "LetterRatioInURL", "NoOfDegitsInURL", "DegitRatioInURL",
+           "NoOfEqualsInURL", "NoOfQMarkInURL", "NoOfAmpersandInURL",
+           "NoOfOtherSpecialCharsInURL", "SpacialCharRatioInURL", "IsHTTPS"]
+group_a = [c for c in group_a if c in df_clean.columns]
+
+group_b = ["URLSimilarityIndex", "TLDLegitimateProb", "URLCharProb"]
+
+dd = info.copy()
+dd["url_computable"] = "no (needs webpage)"
+for c in group_a + ["URL", "Domain", "TLD"]:
+    dd.loc[c, "url_computable"] = "yes"
+for c in group_b:
+    dd.loc[c, "url_computable"] = "check"
+
+dd["use"] = "keep"
+for c in ["URL", "Domain", "TLD", "Title"]:
+    dd.loc[c, "use"] = "text-only"
+dd.loc["URLSimilarityIndex", "use"] = "leakage suspect"
+dd.loc[LABEL, "use"] = "target"
+
+dd["meaning"] = ""
+dd.to_csv("data_dictionary.csv")
+dd
+====================================================================================================
+CELL 10 [code] exec=10
+print(df_clean.groupby(LABEL)[group_a].mean().T.round(3))
+
+small = df_clean.sample(50000, random_state=SEED)
+cols = ["URLLength", "NoOfSubDomain", "NoOfDegitsInURL", "SpacialCharRatioInURL"]
+fig, axes = plt.subplots(1, 4, figsize=(20, 4))
+for i in range(4):
+    sns.histplot(data=small, x=cols[i], hue=LABEL, bins=40,
+                 stat="density", common_norm=False, ax=axes[i])
+    axes[i].set_title(cols[i])
+plt.show()
+====================================================================================================
+CELL 11 [code] exec=11
+corr = df_clean[num_cols].corr()
+
+plt.figure(figsize=(14, 11))
+sns.heatmap(corr, cmap="coolwarm", center=0)
+plt.title("Correlation between numeric features")
+plt.show()
+
+high_pairs = []
+for i in range(len(corr.columns)):
+    for j in range(i + 1, len(corr.columns)):
+        if abs(corr.iloc[i, j]) > 0.9:
+            high_pairs.append((corr.columns[i], corr.columns[j], round(corr.iloc[i, j], 3)))
+print("Highly correlated pairs:", len(high_pairs))
+for p in high_pairs:
+    print(p)
+====================================================================================================
+CELL 12 [code] exec=12
+phish_len = df_clean[df_clean[LABEL] == 0]["URLLength"]
+legit_len = df_clean[df_clean[LABEL] == 1]["URLLength"]
+
+u, p = stats.mannwhitneyu(phish_len, legit_len, alternative="two-sided")
+effect = u / (len(phish_len) * len(legit_len))
+
+print("Median length, phishing:", phish_len.median())
+print("Median length, legitimate:", legit_len.median())
+print("p-value:", p)
+print("Effect size:", round(effect, 3))
+====================================================================================================
+CELL 13 [code] exec=13
+scan, _ = train_test_split(df_clean, train_size=50000,
+                           stratify=df_clean[LABEL], random_state=SEED)
+cv = StratifiedKFold(n_splits=5, shuffle=True, random_state=SEED)
+
+scores = {}
+for c in num_cols:
+    tree = DecisionTreeClassifier(max_depth=3, random_state=SEED)
+    scores[c] = cross_val_score(tree, scan[[c]], scan[LABEL], cv=cv, scoring="roc_auc").mean()
+
+leak = pd.Series(scores).sort_values(ascending=False)
+print(leak.head(15).round(4))
+
+suspects = leak[leak > 0.95].index.tolist()
+print("Suspects:", suspects)
+====================================================================================================
+CELL 14 [code] exec=14
+def cv_auc(cols):
+    tree = DecisionTreeClassifier(max_depth=5, random_state=SEED)
+    return cross_val_score(tree, df_clean[cols], df_clean[LABEL], cv=cv, scoring="roc_auc").mean()
+
+no_url_sim = [c for c in num_cols if c != "URLSimilarityIndex"]
+no_suspect = [c for c in num_cols if c not in suspects]
+
+print("All numeric features:       ", round(cv_auc(num_cols), 4))
+print("Without URLSimilarityIndex: ", round(cv_auc(no_url_sim), 4))
+print("Without all suspects:       ", round(cv_auc(no_suspect), 4))
+print("URL-only features:          ", round(cv_auc(group_a), 4))
+====================================================================================================
+CELL 15 [code] exec=15
+url_no_https = [c for c in group_a if c != "IsHTTPS"]
+print("With IsHTTPS:   ", round(cv_auc(group_a), 4))
+print("Without IsHTTPS:", round(cv_auc(url_no_https), 4))
+====================================================================================================
+CELL 16 [code] exec=16
+train, test = train_test_split(df_clean, test_size=0.2,
+                               stratify=df_clean[LABEL], random_state=SEED)
+print("Train:", train.shape, "Test:", test.shape)
+
+def evaluate(model, cols, name):
+    model.fit(train[cols], train["is_phish"])
+    pred = model.predict(test[cols])
+    prob = model.predict_proba(test[cols])[:, 1]
+    print(name, "-", len(cols), "features")
+    print(classification_report(test["is_phish"], pred,
+                                target_names=["legitimate", "phishing"], digits=4))
+    print("Confusion matrix (rows = true, columns = predicted):")
+    print(confusion_matrix(test["is_phish"], pred))
+    print("ROC-AUC:", round(roc_auc_score(test["is_phish"], prob), 4))
+    print()
+
+evaluate(DecisionTreeClassifier(max_depth=5, random_state=SEED), num_cols, "Decision tree, all features")
+evaluate(DecisionTreeClassifier(max_depth=5, random_state=SEED), no_suspect, "Decision tree, no suspects")
+evaluate(DecisionTreeClassifier(max_depth=5, random_state=SEED), group_a, "Decision tree, URL-only")
+evaluate(GaussianNB(), no_suspect, "Naive Bayes, no suspects")
+evaluate(GaussianNB(), group_a, "Naive Bayes, URL-only")
+====================================================================================================
+CELL 17 [code] exec=17
+df_clean.to_csv("clean_data.csv", index=False)
+leak.to_csv("leakage_scan.csv")
+
+sample_small, _ = train_test_split(df_clean, train_size=5000,
+                                   stratify=df_clean[LABEL], random_state=SEED)
+sample_small.to_csv("sample_5000.csv", index=False)
+print("Saved all files.")
+====================================================================================================
+CELL 18 [markdown] exec=None
+Minning lead (Sara): feature selection, models, leakage check, clustring
+====================================================================================================
+CELL 19 [code] exec=18
+# TASK: Mining Lead - Step 1: imports, result folder, and data samples
+import os
+import matplotlib.pyplot as plt
+from sklearn.pipeline import Pipeline
+from sklearn.preprocessing import StandardScaler, MinMaxScaler
+from sklearn.feature_selection import mutual_info_classif, chi2
+from sklearn.ensemble import RandomForestClassifier, HistGradientBoostingClassifier
+from sklearn.svm import SVC
+from sklearn.cluster import KMeans
+from sklearn.decomposition import PCA
+from sklearn.metrics import silhouette_score
+from sklearn.model_selection import cross_validate, GroupKFold
+
+os.makedirs("results", exist_ok=True)
+
+TARGET = "is_phish"   # 1 = phishing, 0 = legitimate
+FEATS = no_suspect    # the 43 features without leakage suspects
+
+# sample 1: used ONLY to rank features
+fs_data, rest = train_test_split(df_clean, train_size=50000,
+                                 stratify=df_clean[TARGET], random_state=SEED)
+# sample 2: used ONLY to evaluate models (different rows from sample 1)
+ev_data, _ = train_test_split(rest, train_size=50000,
+                              stratify=rest[TARGET], random_state=SEED)
+
+cv5 = StratifiedKFold(n_splits=5, shuffle=True, random_state=SEED)
+print("Feature-ranking sample:", fs_data.shape, "| Evaluation sample:", ev_data.shape)
+print("Features used:", len(FEATS))
+====================================================================================================
+CELL 20 [code] exec=19
+# TASK: Mining Lead - Step 2: rank features with 3 methods
+X_fs = fs_data[FEATS]
+y_fs = fs_data[TARGET]
+
+# 1) Mutual information: how much a feature tells us about the label
+mi_scores = mutual_info_classif(X_fs, y_fs, random_state=SEED)
+
+# 2) Chi-square: needs values >= 0, so scale to 0-1 first
+chi_scores, _ = chi2(MinMaxScaler().fit_transform(X_fs), y_fs)
+
+# 3) Random forest importance
+rf_sel = RandomForestClassifier(n_estimators=100, random_state=SEED, n_jobs=-1)
+rf_sel.fit(X_fs, y_fs)
+
+ranking = pd.DataFrame({"feature": FEATS,
+                        "mutual_info": mi_scores,
+                        "chi2": chi_scores,
+                        "rf_importance": rf_sel.feature_importances_})
+methods = ["mutual_info", "chi2", "rf_importance"]
+for m in methods:
+    ranking[m + "_rank"] = ranking[m].rank(ascending=False)
+ranking["avg_rank"] = ranking[[m + "_rank" for m in methods]].mean(axis=1)
+ranking = ranking.sort_values("avg_rank").reset_index(drop=True)
+
+ranking.to_csv("results/feature_ranking.csv", index=False)
+ranking.head(15)
+====================================================================================================
+CELL 21 [code] exec=20
+# TASK: Mining Lead - Step 3: how few features are enough? (all 43 vs URL-only)
+# ranking order for the URL-only features (kept from the 43-feature ranking)
+url_ranking = ranking[ranking["feature"].isin(group_a)].reset_index(drop=True)
+
+def topk_curve(rank_table, k_list, label):
+    rows = []
+    for k in k_list:
+        top = rank_table["feature"].head(k).tolist()
+        model = RandomForestClassifier(n_estimators=50, random_state=SEED, n_jobs=-1)
+        r = cross_validate(model, ev_data[top], ev_data[TARGET], cv=cv5,
+                           scoring=["roc_auc", "recall"])
+        rows.append({"feature_pool": label, "k": k,
+                     "roc_auc": r["test_roc_auc"].mean(),
+                     "phish_recall": r["test_recall"].mean()})
+        print("done:", label, "k =", k)
+    return pd.DataFrame(rows)
+
+curve_all = topk_curve(ranking, [1, 2, 3, 5, 8, 10, 15, 20, 30, 43], "All 43")
+curve_url = topk_curve(url_ranking, [1, 2, 3, 5, 8, 10, 15, 19], "URL-only 19")
+
+topk = pd.concat([curve_all, curve_url], ignore_index=True)
+topk.to_csv("results/topk_curve.csv", index=False)
+print(topk.round(4))
+
+fig, axes = plt.subplots(1, 2, figsize=(12, 4), sharey=True)
+for ax, tab, title in [(axes[0], curve_all, "All 43 features"),
+                       (axes[1], curve_url, "URL-only 19 features")]:
+    ax.plot(tab["k"], tab["roc_auc"], marker="o", label="ROC-AUC")
+    ax.plot(tab["k"], tab["phish_recall"], marker="s", label="Phishing recall")
+    ax.set_title(title)
+    ax.set_xlabel("Number of top features (k)")
+    ax.legend()
+axes[0].set_ylabel("Score (5-fold CV)")
+plt.savefig("results/topk_curve.png", dpi=150, bbox_inches="tight")
+plt.show()
+
+# smallest k within 0.001 AUC of the best score, for each pool
+def pick_k(tab):
+    return int(tab[tab["roc_auc"] >= tab["roc_auc"].max() - 0.001]["k"].min())
+
+K_BEST = pick_k(curve_all)
+K_URL = pick_k(curve_url)
+TOP_FEATS = ranking["feature"].head(K_BEST).tolist()
+URL_TOP_FEATS = url_ranking["feature"].head(K_URL).tolist()
+print("\nChosen k (all 43):", K_BEST, "->", TOP_FEATS)
+print("Chosen k (URL-only):", K_URL, "->", URL_TOP_FEATS)
+====================================================================================================
+CELL 22 [code] exec=21
+# TASK: Mining Lead - Step 4: compare models with stratified 5-fold CV
+from sklearn.metrics import make_scorer, recall_score
+
+scoring = {
+    "roc_auc": "roc_auc",
+    "precision": "precision",
+    "recall": "recall",                       # phishing recall
+    "f1": "f1",
+    "legit_recall": make_scorer(recall_score, pos_label=0),  # legitimate sites correctly passed
+}
+
+models = {
+    "Baseline: Decision Tree (depth 5)": DecisionTreeClassifier(max_depth=5, random_state=SEED),
+    "Baseline: Naive Bayes": GaussianNB(),
+    "Random Forest": RandomForestClassifier(n_estimators=100, random_state=SEED, n_jobs=-1),
+    "Gradient Boosting": HistGradientBoostingClassifier(random_state=SEED),
+}
+feature_sets = {
+    "All 43": FEATS,
+    f"Top {K_BEST} (all pool)": TOP_FEATS,
+    "URL-only 19": group_a,
+    f"URL-only top {K_URL}": URL_TOP_FEATS,
+}
+
+def run_cv(model, cols, data):
+    # scaler is inside the pipeline, so it is fitted on training folds only
+    pipe = Pipeline([("scale", StandardScaler()), ("model", model)])
+    r = cross_validate(pipe, data[cols], data[TARGET], cv=cv5, scoring=scoring)
+    return {"roc_auc": r["test_roc_auc"].mean(), "roc_auc_std": r["test_roc_auc"].std(),
+            "precision": r["test_precision"].mean(), "recall": r["test_recall"].mean(),
+            "f1": r["test_f1"].mean(),
+            "missed_phish_per_1000": 1000 * (1 - r["test_recall"].mean()),
+            "false_alarms_per_1000": 1000 * (1 - r["test_legit_recall"].mean())}
+
+results = []
+for fname, cols in feature_sets.items():
+    for mname, model in models.items():
+        res = run_cv(model, cols, ev_data)
+        res.update({"features": fname, "model": mname, "train_rows": len(ev_data)})
+        results.append(res)
+        print("done:", fname, "|", mname)
+
+# SVM is slow, so it uses a smaller stratified sample (state this in the report)
+svm_data, _ = train_test_split(ev_data, train_size=10000,
+                               stratify=ev_data[TARGET], random_state=SEED)
+for fname in [f"Top {K_BEST} (all pool)", "URL-only 19", f"URL-only top {K_URL}"]:
+    res = run_cv(SVC(kernel="rbf", C=1.0), feature_sets[fname], svm_data)
+    res.update({"features": fname, "model": "SVM (RBF, 10k sample)", "train_rows": len(svm_data)})
+    results.append(res)
+    print("done:", fname, "| SVM")
+
+comparison = pd.DataFrame(results)[["features", "model", "train_rows", "roc_auc", "roc_auc_std",
+                                    "precision", "recall", "f1",
+                                    "missed_phish_per_1000", "false_alarms_per_1000"]]
+comparison = comparison.sort_values(["features", "roc_auc"], ascending=[True, False])
+comparison.to_csv("results/model_comparison.csv", index=False)
+comparison.round(4)
+====================================================================================================
+CELL 23 [code] exec=22
+# TASK: Mining Lead - Step 5: explicit leakage check
+# Test A: with vs without suspect / shortcut features
+# Test B: normal CV vs CV where the same domain never appears in both train and test
+rf = RandomForestClassifier(n_estimators=50, random_state=SEED, n_jobs=-1)
+gkf = GroupKFold(n_splits=5)
+groups = ev_data["Domain"]
+
+tests = {
+    "All 50 numeric (with suspects)": num_cols,
+    "No suspects (43)": FEATS,
+    "URL-only (19)": group_a,
+    "URL-only without IsHTTPS (18)": [c for c in group_a if c != "IsHTTPS"],
+    f"URL-only top {K_URL}": URL_TOP_FEATS,
+}
+rows = []
+for name, cols in tests.items():
+    a = cross_validate(rf, ev_data[cols], ev_data[TARGET], cv=cv5,
+                       scoring=["roc_auc", "recall"])
+    b = cross_validate(rf, ev_data[cols], ev_data[TARGET], cv=gkf, groups=groups,
+                       scoring=["roc_auc", "recall"])
+    rows.append({"feature_set": name,
+                 "auc_normal_cv": a["test_roc_auc"].mean(),
+                 "recall_normal_cv": a["test_recall"].mean(),
+                 "auc_domain_grouped_cv": b["test_roc_auc"].mean(),
+                 "recall_domain_grouped_cv": b["test_recall"].mean()})
+    print("done:", name)
+
+leak_check = pd.DataFrame(rows)
+leak_check.to_csv("results/leakage_check.csv", index=False)
+leak_check.round(4)
+====================================================================================================
+CELL 24 [code] exec=23
+# TASK: Mining Lead - Step 6 (fixed): K-means on phishing URLs (URL-based features only)
+phish = df_clean[df_clean[TARGET] == 1].reset_index(drop=True)
+Xp = StandardScaler().fit_transform(phish[group_a])
+Xp = np.clip(Xp, -3, 3)   # limit extreme values so tiny outlier groups do not take over
+
+# choose k on a 20k sample (faster)
+idx = np.random.RandomState(SEED).choice(len(phish), 20000, replace=False)
+Xs = Xp[idx]
+sub = np.random.RandomState(SEED).choice(len(Xs), 5000, replace=False)  # for silhouette
+
+rows = []
+for k in range(2, 9):
+    km = KMeans(n_clusters=k, n_init=10, random_state=SEED).fit(Xs)
+    sizes = np.bincount(km.labels_, minlength=k)
+    # skip silhouette if the 5000-row subsample misses a cluster
+    if len(np.unique(km.labels_[sub])) < 2:
+        sil = np.nan
+    else:
+        sil = silhouette_score(Xs[sub], km.labels_[sub])
+    rows.append({"k": k, "inertia": km.inertia_, "silhouette": sil,
+                 "smallest_cluster": int(sizes.min())})
+k_table = pd.DataFrame(rows)
+print(k_table.round(4))
+k_table.to_csv("results/kmeans_k_choice.csv", index=False)
+
+if k_table["silhouette"].notna().any():
+    BEST_K = int(k_table.loc[k_table["silhouette"].idxmax(), "k"])
+else:
+    BEST_K = 4   # fallback if every silhouette failed
+print("Chosen k:", BEST_K)
+
+final = KMeans(n_clusters=BEST_K, n_init=10, random_state=SEED).fit(Xp)
+phish["cluster"] = final.labels_
+
+# profile each cluster (averages in original units)
+profile = phish.groupby("cluster")[group_a].mean().round(3)
+profile.insert(0, "size", phish["cluster"].value_counts().sort_index())
+profile["top_TLDs"] = phish.groupby("cluster")["TLD"].agg(
+    lambda s: ", ".join(s.value_counts().head(3).index))
+profile["example_urls"] = phish.groupby("cluster")["URL"].agg(
+    lambda s: " | ".join(s.head(2)))   # text only, never open these links
+profile.to_csv("results/cluster_profiles.csv")
+
+# 2D picture of the clusters
+pts = PCA(n_components=2, random_state=SEED).fit_transform(Xs)
+plt.scatter(pts[:, 0], pts[:, 1], c=phish["cluster"].values[idx], s=3, cmap="tab10")
+plt.title("Phishing URL clusters (PCA view)")
+plt.savefig("results/clusters_pca.png", dpi=150, bbox_inches="tight")
+plt.show()
+profile.T
+====================================================================================================
+CELL 25 [code] exec=24
+# TASK: Mining Lead - Step 7: name clusters, save, and zip the results folder
+import shutil
+
+names = {0: "Short plain HTTP URLs",
+         1: "Medium HTTPS URLs on platform-style subdomains",
+         2: "Very long parameter-heavy URLs"}
+expected_sizes = {0: 45830, 1: 48299, 2: 6391}
+
+# only apply names if cluster numbers match this run (numbering could change on a rerun)
+if profile["size"].to_dict() == expected_sizes:
+    profile["cluster_name"] = profile.index.map(names)
+    profile.to_csv("results/cluster_profiles.csv")
+    print("Names saved.")
+else:
+    print("Cluster sizes differ from before. Check profile.T and fix the names dict.")
+
+shutil.make_archive("mining_lead_results", "zip", "results")
+print(sorted(os.listdir("results")))
+====================================================================================================
+CELL 26 [code] exec=25
+# TASK: Mining Lead - Step 8: parameter effects (URL-only 19 features)
+rows = []
+for n in [50, 100, 200]:
+    for d in [5, 10, None]:
+        m = RandomForestClassifier(n_estimators=n, max_depth=d, random_state=SEED, n_jobs=-1)
+        r = run_cv(m, group_a, ev_data)
+        rows.append({"model": "Random Forest", "setting": f"trees={n}, depth={d}", **r})
+        print("done: RF", n, d)
+
+for lr in [0.05, 0.1, 0.2]:
+    for it in [100, 200]:
+        m = HistGradientBoostingClassifier(learning_rate=lr, max_iter=it, random_state=SEED)
+        r = run_cv(m, group_a, ev_data)
+        rows.append({"model": "Gradient Boosting", "setting": f"lr={lr}, iters={it}", **r})
+        print("done: GB", lr, it)
+
+for c in [0.1, 1, 10]:   # SVM on the 10k sample
+    r = run_cv(SVC(kernel="rbf", C=c), group_a, svm_data)
+    rows.append({"model": "SVM (10k sample)", "setting": f"C={c}", **r})
+    print("done: SVM", c)
+
+tuning = pd.DataFrame(rows)[["model", "setting", "roc_auc", "precision", "recall", "f1",
+                             "missed_phish_per_1000", "false_alarms_per_1000"]]
+tuning.to_csv("results/tuning.csv", index=False)
+tuning.round(4)
+====================================================================================================
+CELL 27 [code] exec=26
+# TASK: Mining Lead - Step 9: confusion matrix and ROC for gradient boosting (URL-only 19)
+from sklearn.model_selection import cross_val_predict
+from sklearn.metrics import roc_curve, ConfusionMatrixDisplay
+
+pipe = Pipeline([("scale", StandardScaler()),
+                 ("model", HistGradientBoostingClassifier(random_state=SEED))])
+prob = cross_val_predict(pipe, ev_data[group_a], ev_data[TARGET], cv=cv5,
+                         method="predict_proba")[:, 1]
+pred = (prob >= 0.5).astype(int)
+y_true = ev_data[TARGET]
+
+print(classification_report(y_true, pred, target_names=["legitimate", "phishing"], digits=4))
+print("ROC-AUC:", round(roc_auc_score(y_true, prob), 4))
+
+fig, axes = plt.subplots(1, 2, figsize=(11, 4.5))
+ConfusionMatrixDisplay.from_predictions(y_true, pred, display_labels=["legitimate", "phishing"],
+                                        ax=axes[0], colorbar=False)
+axes[0].set_title("Confusion matrix (5-fold out-of-fold predictions)")
+fpr, tpr, _ = roc_curve(y_true, prob)
+axes[1].plot(fpr, tpr)
+axes[1].plot([0, 1], [0, 1], "--", color="gray")
+axes[1].set_xlabel("False positive rate")
+axes[1].set_ylabel("True positive rate (phishing recall)")
+axes[1].set_title("ROC curve, URL-only gradient boosting")
+plt.savefig("results/confusion_roc_gb_url19.png", dpi=150, bbox_inches="tight")
+plt.show()
+
+# error analysis: look at missed phishing URLs (text only, never open them)
+missed = ev_data[(y_true == 1) & (pred == 0)][["URL", "URLLength", "IsHTTPS"]]
+print("Missed phishing URLs:", len(missed))
+missed.head(20).to_csv("results/missed_phishing_examples.csv", index=False)
+missed.head(10)
+====================================================================================================
+CELL 28 [code] exec=27
+# TASK: Mining Lead - Step 10: does scaling change Naive Bayes? (All 43 features)
+rows = []
+for name, model in [("Naive Bayes, unscaled", GaussianNB()),
+                    ("Naive Bayes, scaled", Pipeline([("s", StandardScaler()), ("m", GaussianNB())]))]:
+    r = cross_validate(model, ev_data[FEATS], ev_data[TARGET], cv=cv5,
+                       scoring=["roc_auc", "recall", "precision"])
+    rows.append({"model": name, "roc_auc": r["test_roc_auc"].mean(),
+                 "phish_recall": r["test_recall"].mean(),
+                 "precision": r["test_precision"].mean()})
+nb_check = pd.DataFrame(rows)
+nb_check.to_csv("results/naive_bayes_scaling_check.csv", index=False)
+nb_check.round(4)
+====================================================================================================
+CELL 29 [code] exec=28
+# TASK: Mining Lead - Step 11: save the URL-only model for the app
+import joblib, json
+
+final_model = Pipeline([("scale", StandardScaler()),
+                        ("model", HistGradientBoostingClassifier(random_state=SEED))])
+final_model.fit(df_clean[group_a], df_clean[TARGET])   # trained on all cleaned rows
+
+os.makedirs("models", exist_ok=True)
+joblib.dump(final_model, "models/url_only_gb.joblib")
+json.dump(group_a, open("models/url_only_features.json", "w"))
+print("Saved. Size (KB):", round(os.path.getsize("models/url_only_gb.joblib") / 1024, 1))
+====================================================================================================
+CELL 30 [code] exec=29
+import sklearn, pandas, numpy
+print("scikit-learn", sklearn.__version__, "| pandas", pandas.__version__, "| numpy", numpy.__version__)
+====================================================================================================
+CELL 31 [code] exec=30
+# Hassaan - H1: imports and folders
+import os, re, sys, time, json, joblib
+import numpy as np
+import pandas as pd
+import matplotlib.pyplot as plt
+from sklearn.model_selection import train_test_split, StratifiedKFold, cross_val_predict
+from sklearn.ensemble import HistGradientBoostingClassifier
+from sklearn.linear_model import LogisticRegression
+from sklearn.feature_extraction.text import TfidfVectorizer
+from sklearn.pipeline import Pipeline
+from sklearn.feature_selection import mutual_info_classif
+from sklearn.metrics import (roc_auc_score, precision_score, recall_score, f1_score,
+                             confusion_matrix, roc_curve, ConfusionMatrixDisplay)
+
+SEED = 42
+for folder in ["product", "product/models", "product/results", "product/data", "product/tests"]:
+    os.makedirs(folder, exist_ok=True)
+print("Folders ready. Rows in df_clean:", len(df_clean))
+====================================================================================================
+CELL 32 [code] exec=31
+%%writefile product/url_features.py
+"""URL feature code shared by the notebook and the Streamlit app.
+Everything here works on the URL TEXT only. A URL is never opened or visited."""
+import math
+import re
+
+import numpy as np
+import pandas as pd
+
+COMMON_TLDS = {"com", "org", "net", "edu", "gov"}
+SHORTENERS = {"bit.ly", "tinyurl.com", "t.co", "goo.gl", "ow.ly", "is.gd",
+              "buff.ly", "cutt.ly", "rebrand.ly", "shorturl.at"}
+SUSPICIOUS_WORDS = ["login", "signin", "verify", "secure", "account", "update",
+                    "bank", "confirm", "password", "paypal", "wallet", "webscr",
+                    "free", "bonus"]
+
+# the order of this list is the column order used by the model
+FEATURE_NAMES = [
+    "url_length", "domain_length", "is_ip", "tld_length", "num_subdomains",
+    "num_dots_in_host", "num_hyphens_in_host", "num_digits_in_host",
+    "longest_host_label", "num_letters", "letter_ratio", "num_digits",
+    "digit_ratio", "num_equals", "num_qmark", "num_ampersand", "num_at",
+    "num_other_special", "special_ratio", "num_slashes", "path_length",
+    "query_length", "has_query", "num_percent", "has_obfuscation",
+    "is_https", "has_www", "has_port", "entropy", "longest_digit_run",
+    "num_suspicious_words", "is_shortener", "common_tld",
+]
+
+# plain-English names, used in the app
+FEATURE_TEXT = {
+    "url_length": "URL length",
+    "domain_length": "Domain length",
+    "is_ip": "Domain is an IP address",
+    "tld_length": "Length of the ending (TLD)",
+    "num_subdomains": "Number of sub-domains",
+    "num_dots_in_host": "Dots in the domain",
+    "num_hyphens_in_host": "Hyphens in the domain",
+    "num_digits_in_host": "Digits in the domain",
+    "longest_host_label": "Longest part of the domain",
+    "num_letters": "Number of letters",
+    "letter_ratio": "Share of letters",
+    "num_digits": "Number of digits",
+    "digit_ratio": "Share of digits",
+    "num_equals": "Number of '=' signs",
+    "num_qmark": "Number of '?' signs",
+    "num_ampersand": "Number of '&' signs",
+    "num_at": "Number of '@' signs",
+    "num_other_special": "Other special characters",
+    "special_ratio": "Share of non-letter, non-digit characters",
+    "num_slashes": "Number of '/' signs",
+    "path_length": "Path length",
+    "query_length": "Query (after '?') length",
+    "has_query": "Has a query part",
+    "num_percent": "Number of '%' (encoded characters)",
+    "has_obfuscation": "Has encoded characters",
+    "is_https": "Uses https",
+    "has_www": "Starts with www.",
+    "has_port": "Has a port number",
+    "entropy": "Randomness of characters (entropy)",
+    "longest_digit_run": "Longest run of digits",
+    "num_suspicious_words": "Suspicious words (login, verify, ...)",
+    "is_shortener": "Is a link shortener",
+    "common_tld": "Ends in .com/.org/.net/.edu/.gov",
+}
+
+
+def normalize_url(url):
+    """Strip spaces. If no http(s):// was typed, assume https://."""
+    url = str(url).strip()
+    assumed = False
+    if "://" not in url:
+        url = "https://" + url
+        assumed = True
+    return url, assumed
+
+
+def split_url(url):
+    """Split a URL string into scheme, host, port and the rest (path + query)."""
+    if "://" in url:
+        scheme, rest = url.split("://", 1)
+    else:
+        scheme, rest = "", url
+    m = re.search(r"[/?#]", rest)
+    if m:
+        netloc, after = rest[:m.start()], rest[m.start():]
+    else:
+        netloc, after = rest, ""
+    host = netloc.split("@")[-1]
+    port = ""
+    mp = re.search(r":(\d+)$", host)
+    if mp:
+        port = mp.group(1)
+        host = host[:mp.start()]
+    return scheme.lower(), host.lower(), port, after
+
+
+def entropy_of(text):
+    if len(text) == 0:
+        return 0.0
+    total = 0.0
+    for ch in set(text):
+        p = text.count(ch) / len(text)
+        total -= p * math.log2(p)
+    return total
+
+
+def url_features(url):
+    """Return a dict with one number for each name in FEATURE_NAMES."""
+    url = str(url).strip()
+    n = max(len(url), 1)
+    scheme, host, port, after = split_url(url)
+
+    labels = host.split(".")
+    is_ip = 1 if re.match(r"^\d{1,3}(\.\d{1,3}){3}$", host) else 0
+    tld = labels[-1] if (len(labels) > 1 and not is_ip) else ""
+
+    path_part = re.split(r"[?#]", after)[0]
+    query = after.split("?", 1)[1].split("#")[0] if "?" in after else ""
+
+    letters = sum(1 for c in url if c.isascii() and c.isalpha())
+    digits = sum(1 for c in url if c.isdigit())
+    other_special = sum(1 for c in url if not c.isalnum() and c not in "=?&")
+    digit_runs = re.findall(r"\d+", url)
+    lower = url.lower()
+
+    f = {
+        "url_length": len(url),
+        "domain_length": len(host),
+        "is_ip": is_ip,
+        "tld_length": len(tld),
+        "num_subdomains": 0 if is_ip else max(len(labels) - 2, 0),
+        "num_dots_in_host": host.count("."),
+        "num_hyphens_in_host": host.count("-"),
+        "num_digits_in_host": sum(1 for c in host if c.isdigit()),
+        "longest_host_label": max(len(x) for x in labels),
+        "num_letters": letters,
+        "letter_ratio": letters / n,
+        "num_digits": digits,
+        "digit_ratio": digits / n,
+        "num_equals": url.count("="),
+        "num_qmark": url.count("?"),
+        "num_ampersand": url.count("&"),
+        "num_at": url.count("@"),
+        "num_other_special": other_special,
+        "special_ratio": (len(url) - letters - digits) / n,
+        "num_slashes": url.count("/"),
+        "path_length": len(path_part),
+        "query_length": len(query),
+        "has_query": 1 if query else 0,
+        "num_percent": url.count("%"),
+        "has_obfuscation": 1 if "%" in url else 0,
+        "is_https": 1 if scheme == "https" else 0,
+        "has_www": 1 if host.startswith("www.") else 0,
+        "has_port": 1 if port else 0,
+        "entropy": entropy_of(url),
+        "longest_digit_run": max((len(x) for x in digit_runs), default=0),
+        "num_suspicious_words": sum(lower.count(w) for w in SUSPICIOUS_WORDS),
+        "is_shortener": 1 if host in SHORTENERS else 0,
+        "common_tld": 1 if tld in COMMON_TLDS else 0,
+    }
+    return {k: float(v) for k, v in f.items()}
+
+
+def features_table(urls):
+    """Many URLs -> a DataFrame with the columns in FEATURE_NAMES."""
+    rows = [url_features(u) for u in urls]
+    return pd.DataFrame(rows, columns=FEATURE_NAMES)
+
+
+def strip_scheme(url):
+    """Remove 'http://' or 'https://' (used to test how much the scheme matters)."""
+    return re.sub(r"^[a-zA-Z]+://", "", str(url))
+
+
+# ---------- scoring with the saved bundle ----------
+# bundle = {"use": "features" | "tfidf" | "both", "feature_model": ..., "text_model": ...,
+#           "legit_median": {...}}
+
+def predict_scores(urls, bundle):
+    """Risk score between 0 and 1 for each URL (1 = very likely phishing)."""
+    urls = [str(u) for u in urls]
+    use = bundle["use"]
+    parts = []
+    if use in ("features", "both"):
+        parts.append(bundle["feature_model"].predict_proba(features_table(urls))[:, 1])
+    if use in ("tfidf", "both"):
+        parts.append(bundle["text_model"].predict_proba(urls)[:, 1])
+    return np.mean(parts, axis=0)
+
+
+def _log_odds(p):
+    p = np.clip(p, 1e-9, 1 - 1e-9)
+    return np.log(p / (1 - p))
+
+
+def explain_features(url, bundle, n_perm=40, seed=0):
+    """Which URL traits push the feature model's score up or down?
+
+    Sampled Shapley values in log-odds units. We start from a "typical legitimate URL"
+    (the median legitimate value of every feature) and switch the features to this URL's
+    values one at a time, in random order, 40 times. A feature's effect is the average
+    change in log-odds when it is switched. The effects add up to (URL log-odds minus
+    typical-legitimate log-odds), so credit is shared between redundant features.
+    (The old one-feature-at-a-time what-if showed ~0 for everything when several
+    features carried the same signal, so it could not explain saturated scores.)
+    Positive = pushes towards phishing. Still an approximation (sampled)."""
+    model = bundle["feature_model"]
+    rng = np.random.RandomState(seed)
+    x = features_table([url]).iloc[0].values.astype(float)
+    x0 = np.array([bundle["legit_median"][n] for n in FEATURE_NAMES], dtype=float)
+    n_feat = len(FEATURE_NAMES)
+    rows, orders = [], []
+    for _ in range(n_perm):
+        order = rng.permutation(n_feat)
+        cur = x0.copy()
+        rows.append(cur.copy())
+        for j in order:
+            cur[j] = x[j]
+            rows.append(cur.copy())
+        orders.append(order)
+    probs = model.predict_proba(pd.DataFrame(rows, columns=FEATURE_NAMES))[:, 1]
+    margin = _log_odds(probs).reshape(n_perm, n_feat + 1)
+    effect = np.zeros(n_feat)
+    for k, order in enumerate(orders):
+        effect[order] += np.diff(margin[k])
+    effect /= n_perm
+    out = pd.DataFrame({
+        "feature": FEATURE_NAMES,
+        "meaning": [FEATURE_TEXT[n] for n in FEATURE_NAMES],
+        "value": [round(float(x[i]), 3) for i in range(n_feat)],
+        "typical_legit_value": [round(float(x0[i]), 3) for i in range(n_feat)],
+        "effect_on_score": effect,
+    })
+    return out.sort_values("effect_on_score", ascending=False).reset_index(drop=True)
+
+
+def template_notes(url):
+    """Plain-English notes when a URL does not look like the legitimate URLs the model
+    was trained on. In PhiUSIIL every legitimate URL has the form https://www.<name>
+    with nothing after the name, so the score on other shapes is unreliable."""
+    scheme, host, port, after = split_url(url)
+    notes = []
+    if scheme != "https":
+        notes.append("It does not use https. In the training data every legitimate URL used https.")
+    if not host.startswith("www."):
+        notes.append("It does not start with www. In the training data every legitimate URL did.")
+    if after.strip("/") != "" or "?" in after:
+        notes.append("It has a path or query after the domain. In the training data legitimate URLs "
+                     "were bare home pages, so deep links (a GitHub repo, a Wikipedia article, a "
+                     "product page) are scored as if they were phishing.")
+    elif after == "/":
+        notes.append("It ends with '/'. In the training data no legitimate URL did.")
+    return notes
+
+
+def explain_text(url, bundle, top_n=5):
+    """Character pieces of the URL that push the text model towards 'phishing'."""
+    pipe = bundle["text_model"]
+    vec = pipe.named_steps["tfidf"]
+    lr = pipe.named_steps["lr"]
+    x = vec.transform([url]).tocoo()
+    names = vec.get_feature_names_out()
+    contrib = x.data * lr.coef_[0][x.col]
+    order = np.argsort(-contrib)[:top_n]
+    return [(names[x.col[i]], float(contrib[i])) for i in order if contrib[i] > 0]
+====================================================================================================
+CELL 33 [code] exec=32
+# Hassaan - H3: quick test of the feature code
+sys.path.insert(0, "product")
+import importlib, url_features as uf
+importlib.reload(uf)
+
+examples = ["https://www.google.com",
+            "http://secure-paypal-login.verify-account.xyz/signin.php?id=48392",
+            "http://192.168.10.5/bank/login.php"]
+show = pd.DataFrame({u[:45]: uf.url_features(u) for u in examples})
+show.loc[["url_length", "domain_length", "is_ip", "num_subdomains", "num_digits",
+          "is_https", "has_www", "entropy", "num_suspicious_words"]].round(2)
+====================================================================================================
+CELL 34 [code] exec=33
+# Hassaan - H4: features for all rows of df_clean
+t0 = time.time()
+feat = uf.features_table(df_clean["URL"].tolist())
+y_all = df_clean["is_phish"].reset_index(drop=True)      # 1 = phishing, 0 = legitimate
+print("Feature table:", feat.shape, "| seconds:", round(time.time() - t0))
+feat.head(3)
+====================================================================================================
+CELL 35 [code] exec=34
+# Hassaan - H5: compare with the dataset's columns (only those that exist)
+pairs = [("url_length", "URLLength"), ("domain_length", "DomainLength"),
+         ("num_digits", "NoOfDegitsInURL"), ("num_subdomains", "NoOfSubDomain"),
+         ("is_https", "IsHTTPS")]
+rows = []
+for mine, theirs in pairs:
+    if theirs in df_clean.columns:
+        a, b = feat[mine].values, df_clean[theirs].values.astype(float)
+        rows.append({"my_feature": mine, "dataset_column": theirs,
+                     "exact_match_percent": round(100 * np.mean(a == b), 1),
+                     "correlation": round(float(np.corrcoef(a, b)[0, 1]), 4)})
+pd.DataFrame(rows)
+====================================================================================================
+CELL 36 [code] exec=35
+# Hassaan - H6: average of each feature by class, and 4 pictures
+means = feat.groupby(y_all.map({0: "legitimate", 1: "phishing"})).mean().T.round(3)
+display(means.head(12))
+
+small = feat.sample(20000, random_state=SEED)
+small_y = y_all.loc[small.index]
+fig, axes = plt.subplots(1, 4, figsize=(20, 4))
+for ax, col in zip(axes, ["url_length", "num_digits", "num_subdomains", "special_ratio"]):
+    upper = small[col].quantile(0.99)                       # cut the extreme 1% so the plot is readable
+    for cls, name, color in [(0, "legitimate", "tab:blue"), (1, "phishing", "tab:red")]:
+        ax.hist(small.loc[small_y == cls, col].clip(upper=upper), bins=30, alpha=0.55,
+                density=True, label=name, color=color)
+    ax.set_title(col); ax.legend()
+plt.show()
+
+# save a small random sample (5,000 rows) for the app dashboard
+s_idx, _ = train_test_split(np.arange(len(df_clean)), train_size=5000, stratify=y_all, random_state=SEED)
+sample_out = feat.iloc[s_idx].copy()
+sample_out.insert(0, "url", df_clean["URL"].iloc[s_idx].values)
+sample_out["is_phish"] = y_all.iloc[s_idx].values
+sample_out.to_csv("product/data/sample_urls.csv", index=False)
+print("Saved product/data/sample_urls.csv", sample_out.shape)
+====================================================================================================
+CELL 37 [code] exec=36
+# Hassaan - H7: same evaluation rows as Sara
+ev_idx = ev_data.index.to_numpy()
+X_feat = feat.loc[ev_idx].reset_index(drop=True)
+X_url = df_clean["URL"].loc[ev_idx].reset_index(drop=True)
+y_ev = y_all.loc[ev_idx].reset_index(drop=True)
+print("Evaluation rows:", len(y_ev), "| phishing share:", round(float(y_ev.mean()), 3))
+
+# which of my features carry the most information (mutual information, like Sara)
+mi = mutual_info_classif(X_feat, y_ev, random_state=SEED)
+ranking = pd.DataFrame({"feature": uf.FEATURE_NAMES,
+                        "meaning": [uf.FEATURE_TEXT[n] for n in uf.FEATURE_NAMES],
+                        "mutual_info": mi}).sort_values("mutual_info", ascending=False).reset_index(drop=True)
+ranking.to_csv("product/results/feature_ranking_url_text.csv", index=False)
+ranking.head(12).round(4)
+====================================================================================================
+CELL 38 [code] exec=37
+# Hassaan - H8: cross-validation of the URL-text models
+def make_feature_model():
+    return HistGradientBoostingClassifier(random_state=SEED)
+
+def make_text_model():
+    return Pipeline([("tfidf", TfidfVectorizer(analyzer="char", ngram_range=(2, 4), max_features=50000,
+                                               lowercase=False, sublinear_tf=True, dtype=np.float32)),
+                     ("lr", LogisticRegression(C=10, solver="liblinear"))])
+
+def score_table(y, p, name, thr=0.5):
+    pred = (p >= thr).astype(int)
+    tn, fp, fn, tp = confusion_matrix(y, pred).ravel()
+    return {"model": name, "roc_auc": roc_auc_score(y, p), "precision": precision_score(y, pred),
+            "recall": recall_score(y, pred), "f1": f1_score(y, pred),
+            "missed_phish_per_1000": 1000 * fn / (fn + tp),      # per 1,000 phishing URLs
+            "false_alarms_per_1000": 1000 * fp / (fp + tn)}      # per 1,000 legitimate URLs
+
+cv5 = StratifiedKFold(n_splits=5, shuffle=True, random_state=SEED)
+oof = {}                                                          # out-of-fold scores
+t0 = time.time()
+oof["Feature model (GB)"] = cross_val_predict(make_feature_model(), X_feat, y_ev, cv=cv5, method="predict_proba")[:, 1]
+oof["Feature model, no is_https"] = cross_val_predict(make_feature_model(), X_feat.drop(columns=["is_https"]),
+                                                      y_ev, cv=cv5, method="predict_proba")[:, 1]
+print("feature models done | seconds:", round(time.time() - t0))
+oof["Text model (TF-IDF + LR)"] = cross_val_predict(make_text_model(), X_url, y_ev, cv=cv5, method="predict_proba")[:, 1]
+oof["Text model, no scheme"] = cross_val_predict(make_text_model(), X_url.apply(uf.strip_scheme), y_ev,
+                                                 cv=cv5, method="predict_proba")[:, 1]
+oof["Both (average)"] = (oof["Feature model (GB)"] + oof["Text model (TF-IDF + LR)"]) / 2
+print("text models done | seconds:", round(time.time() - t0))
+
+comparison = pd.DataFrame([score_table(y_ev, p, name) for name, p in oof.items()])
+comparison["train_rows"] = len(y_ev)
+comparison.to_csv("product/results/url_model_comparison.csv", index=False)
+comparison.round(4)
+====================================================================================================
+CELL 39 [code] exec=38
+# Hassaan - H9: my URL-text models next to Sara's models
+sara = pd.read_csv("results/model_comparison.csv")
+sara = sara[sara["features"].isin(["All 43", "URL-only 19"]) &
+            sara["model"].isin(["Random Forest", "Gradient Boosting"])]
+sara = sara[["features", "model", "roc_auc", "recall", "missed_phish_per_1000", "false_alarms_per_1000"]]
+sara["who"] = "Sara"
+mine = comparison[comparison["model"].isin(["Feature model (GB)", "Text model (TF-IDF + LR)", "Both (average)"])].copy()
+mine = mine.rename(columns={"model": "features"})[["features", "roc_auc", "recall",
+                                                   "missed_phish_per_1000", "false_alarms_per_1000"]]
+mine["model"] = "my URL-text model"
+mine["who"] = "Hassaan"
+side = pd.concat([sara, mine], ignore_index=True)[["who", "features", "model", "roc_auc", "recall",
+                                                     "missed_phish_per_1000", "false_alarms_per_1000"]]
+side.round(4)
+====================================================================================================
+CELL 40 [code] exec=39
+# Hassaan - H10: how much of the score is just the URL shape?
+def v_full(u):
+    return u
+
+def v_no_shape(u):                       # B: remove scheme, www. and a trailing slash
+    scheme, host, port, after = uf.split_url(u)
+    host = re.sub(r"^www\.", "", host)
+    after = after.rstrip("/") if after.strip("/") else ""
+    return host + (":" + port if port else "") + after
+
+def v_host(u):                           # C: host only
+    scheme, host, port, after = uf.split_url(u)
+    return re.sub(r"^www\.", "", host)
+
+def is_legit_shape(u):                   # https://www.name  and nothing after it
+    scheme, host, port, after = uf.split_url(u)
+    return scheme == "https" and host.startswith("www.") and after == "" and not port
+
+# (1) how many URLs have each "legit shape" trait
+traits = {"starts with https://": lambda u: uf.split_url(u)[0] == "https",
+          "host starts with www.": lambda u: uf.split_url(u)[1].startswith("www."),
+          "nothing after the domain": lambda u: uf.split_url(u)[3] == "",
+          "ends with '/'": lambda u: u.endswith("/"),
+          "has a query (?)": lambda u: "?" in u,
+          "ALL of: https + www. + nothing after": is_legit_shape}
+yv, urls = y_ev.values, X_url.tolist()
+share = []
+for name, f in traits.items():
+    flag = np.array([f(u) for u in urls])
+    share.append({"trait": name, "legitimate_percent": round(100 * flag[yv == 0].mean(), 1),
+                  "phishing_percent": round(100 * flag[yv == 1].mean(), 1)})
+share = pd.DataFrame(share)
+share["data"] = f"{len(urls):,} URLs"
+share.to_csv("product/results/template_share.csv", index=False)
+display(share)
+
+# (2) same two models on the 3 versions of the URL
+res, oof_A = [], None
+for label, fn in [("A. Full URL (what the app uses)", v_full),
+                  ("B. No scheme / www. / trailing slash", v_no_shape),
+                  ("C. Host only", v_host)]:
+    text = [fn(u) for u in urls]
+    Xv = uf.features_table(text)
+    p_f = cross_val_predict(make_feature_model(), Xv, y_ev, cv=cv5, method="predict_proba")[:, 1]
+    p_t = cross_val_predict(make_text_model(), pd.Series(text), y_ev, cv=cv5, method="predict_proba")[:, 1]
+    p_b = (p_f + p_t) / 2
+    for mname, p in [("feature model", p_f), ("text model", p_t), ("both (average)", p_b)]:
+        r = score_table(y_ev, p, mname); r["url_version"] = label; res.append(r)
+    if oof_A is None:
+        oof_A = p_b
+    print("done:", label)
+
+# (3) phishing URLs that copy the legit shape: how many does the model catch?
+mimic = np.array([is_legit_shape(u) for u in urls]) & (yv == 1)
+if mimic.sum() > 0:
+    rec = float((oof_A[mimic] >= 0.5).mean())
+    res.append({"url_version": "A. Full URL (what the app uses)",
+                "model": f"both: recall on the {int(mimic.sum())} phishing URLs that copy the legit shape",
+                "recall": rec, "missed_phish_per_1000": 1000 * (1 - rec)})
+shortcut = pd.DataFrame(res)[["url_version", "model", "roc_auc", "precision", "recall",
+                              "missed_phish_per_1000", "false_alarms_per_1000"]]
+shortcut["data"] = f"{len(urls):,} URLs"
+shortcut.round(4).to_csv("product/results/shortcut_check.csv", index=False)
+shortcut.round(4)
+====================================================================================================
+CELL 41 [code] exec=40
+# Hassaan - H11: pick the scoring rule (best ROC-AUC) and look at thresholds
+auc = {"features": roc_auc_score(y_ev, oof["Feature model (GB)"]),
+       "tfidf": roc_auc_score(y_ev, oof["Text model (TF-IDF + LR)"]),
+       "both": roc_auc_score(y_ev, oof["Both (average)"])}
+USE = max(auc, key=auc.get)
+print(auc, "\nChosen for the app:", USE)
+final_oof = {"features": oof["Feature model (GB)"], "tfidf": oof["Text model (TF-IDF + LR)"],
+             "both": oof["Both (average)"]}[USE]
+
+rows = []
+for thr in [0.1, 0.2, 0.3, 0.5, 0.7, 0.9]:
+    pred = (final_oof >= thr).astype(int)
+    tn, fp, fn, tp = confusion_matrix(y_ev, pred).ravel()
+    rows.append({"threshold": thr,
+                 "phishing_caught_percent": round(100 * tp / (tp + fn), 2),
+                 "missed_phish_per_1000": round(1000 * fn / (fn + tp), 1),
+                 "false_alarms_per_1000": round(1000 * fp / (fp + tn), 1),
+                 "precision_percent": round(100 * tp / max(tp + fp, 1), 2)})
+threshold_table = pd.DataFrame(rows)
+threshold_table.to_csv("product/results/threshold_table.csv", index=False)
+threshold_table
+====================================================================================================
+CELL 42 [code] exec=41
+# Hassaan - H12: confusion matrix + ROC (out-of-fold predictions of the chosen model)
+pred = (final_oof >= 0.5).astype(int)
+fig, axes = plt.subplots(1, 2, figsize=(11, 4.5))
+ConfusionMatrixDisplay.from_predictions(y_ev, pred, display_labels=["legitimate", "phishing"],
+                                        ax=axes[0], colorbar=False)
+axes[0].set_title("Confusion matrix (5-fold out-of-fold)")
+fpr, tpr, _ = roc_curve(y_ev, final_oof)
+axes[1].plot(fpr, tpr); axes[1].plot([0, 1], [0, 1], "--", color="gray")
+axes[1].set_xlabel("False positive rate"); axes[1].set_ylabel("True positive rate (phishing recall)")
+axes[1].set_title("ROC curve")
+plt.savefig("product/results/confusion_roc_final.png", dpi=150, bbox_inches="tight")
+plt.show()
+
+# the mistakes (text only, never open them)
+wrong = pd.DataFrame({"url": X_url, "true": y_ev, "score": final_oof.round(3)})
+wrong = wrong[(final_oof >= 0.5).astype(int) != y_ev.values]
+wrong["error"] = np.where(wrong["true"] == 1, "missed phishing", "false alarm")
+wrong.head(30).to_csv("product/results/error_examples.csv", index=False)
+print(wrong["error"].value_counts())
+wrong.head(10)
+====================================================================================================
+CELL 43 [code] exec=42
+# Hassaan - H13: robustness test (takes a few minutes)
+import random
+
+tr_idx, te_idx = train_test_split(np.arange(len(df_clean)), test_size=0.2, stratify=y_all, random_state=SEED)
+urls_tr = df_clean["URL"].iloc[tr_idx].tolist()
+m_feat = make_feature_model().fit(feat.iloc[tr_idx], y_all.iloc[tr_idx])
+m_text = make_text_model().fit(pd.Series(urls_tr), y_all.iloc[tr_idx])
+
+def score_both(urls):
+    pf = m_feat.predict_proba(uf.features_table(urls))[:, 1]
+    pt = m_text.predict_proba(pd.Series(urls))[:, 1]
+    return (pf + pt) / 2
+
+rng = random.Random(SEED)
+def force_https(u):    return re.sub(r"^http://", "https://", u)
+def homepage_only(u):
+    s, h, p, a = uf.split_url(u); return f"{s}://{h}" + (":" + p if p else "")
+def add_www(u):
+    s, h, p, a = uf.split_url(u)
+    return u if h.startswith("www.") else f"{s}://www.{h}" + (":" + p if p else "") + a
+def extra_subdomains(u):
+    s, h, p, a = uf.split_url(u); return f"{s}://secure.login.{h}" + (":" + p if p else "") + a
+def homoglyph(u):
+    s, h, p, a = uf.split_url(u); return f"{s}://{h.replace('o', '0').replace('l', '1')}" + (":" + p if p else "") + a
+def random_query(u):   return u.rstrip("/") + "?id=" + str(rng.randint(100000, 999999))
+def toggle_slash(u):   return u[:-1] if u.endswith("/") else u + "/"
+def shortener(u):      return "https://bit.ly/" + "".join(rng.choice("abcdefghijk123456789") for _ in range(7))
+
+changes = {"none (original URLs)": lambda u: u, "force https": force_https,
+           "homepage only (drop path and query)": homepage_only, "add www.": add_www,
+           "extra sub-domains (secure.login.)": extra_subdomains,
+           "homoglyphs (o to 0, l to 1 in domain)": homoglyph, "add random query (?id=...)": random_query,
+           "toggle trailing slash": toggle_slash, "link shortener (bit.ly/...)": shortener}
+
+test_urls = df_clean["URL"].iloc[te_idx].tolist()
+test_y = y_all.iloc[te_idx].values
+phish_test = [u for u, t in zip(test_urls, test_y) if t == 1]
+legit_test = [u for u, t in zip(test_urls, test_y) if t == 0]
+
+rows = []
+for name, fn in changes.items():
+    caught = (score_both([fn(u) for u in phish_test]) >= 0.5).mean()
+    flagged = (score_both([fn(u) for u in legit_test]) >= 0.5).mean()
+    rows.append({"change": name, "phishing_still_caught_percent": round(100 * caught, 1),
+                 "legit_flagged_percent": round(100 * flagged, 1)})
+    print("done:", name)
+robustness = pd.DataFrame(rows)
+robustness.to_csv("product/results/robustness_table.csv", index=False)
+robustness
+====================================================================================================
+CELL 44 [code] exec=43
+# Hassaan - H14: final models + bundle for the app
+import sklearn
+t0 = time.time()
+final_feat = make_feature_model().fit(feat, y_all)
+final_text = make_text_model().fit(df_clean["URL"].astype(str), y_all)
+print("trained | seconds:", round(time.time() - t0))
+
+bundle = {"use": USE, "feature_model": final_feat, "text_model": final_text,
+          "legit_median": feat[y_all == 0].median().to_dict(),
+          "feature_names": uf.FEATURE_NAMES, "sklearn_version": sklearn.__version__}
+joblib.dump(bundle, "product/models/phishguard_bundle.joblib")
+json.dump({"use": USE, "threshold_high": 0.7, "threshold_medium": 0.3},
+          open("product/models/config.json", "w"))
+print("Saved. Size (MB):", round(os.path.getsize("product/models/phishguard_bundle.joblib") / 1e6, 1))
+====================================================================================================
+CELL 45 [code] exec=44
+# Hassaan - H15: load the bundle and score some URLs
+loaded = joblib.load("product/models/phishguard_bundle.joblib")
+tests = ["https://www.google.com",
+         "http://secure-paypal-login.verify-account-update.xyz/signin.php?id=48392",
+         "http://192.168.10.5/bank/login.php?user=abc&pass=123",
+         "https://github.com/pallets/flask"]
+for u, s in zip(tests, uf.predict_scores(tests, loaded)):
+    print(f"{s * 100:6.1f} / 100   {u}")
+
+print("\nWhy did the 2nd URL get this score? (+ = pushes towards phishing, log-odds)")
+display(uf.explain_features(tests[1], loaded).head(6)[["meaning", "value", "typical_legit_value", "effect_on_score"]].round(2))
+print("Warnings for the GitHub URL:", *uf.template_notes(tests[3]), sep="\n- ")
+====================================================================================================
+CELL 46 [code] exec=45
+# Hassaan - H16: 16 well-known real sites
+sites = ["https://www.google.com", "https://github.com/pallets/flask",
+         "https://en.wikipedia.org/wiki/Phishing", "https://www.amazon.com/dp/B08N5WRWNW",
+         "https://docs.google.com/document/d/1AbCdEfGhIjKlMnOpQrStUvWxYz/edit",
+         "https://stackoverflow.com/questions/11227809/why-is-processing-a-sorted-array-faster",
+         "https://www.youtube.com/watch?v=dQw4w9WgXcQ", "https://www.nust.edu.pk/admissions/",
+         "https://www.bbc.com/news/technology", "https://scikit-learn.org/stable/modules/ensemble.html",
+         "https://streamlit.io/", "https://github.com", "https://colab.research.google.com/",
+         "https://www.microsoft.com", "https://www.apple.com", "https://www.nust.edu.pk"]
+sanity = pd.DataFrame({"url": sites, "risk_score": uf.predict_scores(sites, loaded).round(3)})
+sanity["risk_level"] = pd.cut(sanity["risk_score"], [-1, 0.3, 0.7, 2], labels=["LOW", "MEDIUM", "HIGH"], right=False)
+sanity["note"] = "well-known legitimate site; hand-picked, not a benchmark"
+sanity.to_csv("product/results/realworld_sanity.csv", index=False)
+print("HIGH risk:", int((sanity["risk_level"] == "HIGH").sum()), "of", len(sanity))
+sanity[["url", "risk_score", "risk_level"]]
+====================================================================================================
+CELL 47 [code] exec=46
+%%writefile product/app.py
+# PhishGuard: Streamlit app (Product Lead: Hassaan)
+# The app only reads the URL as TEXT. It never opens or visits a URL.
+import sys
+from pathlib import Path
+
+import joblib
+import matplotlib.pyplot as plt
+import pandas as pd
+import streamlit as st
+
+BASE = Path(__file__).parent          # the product/ folder
+ROOT = BASE.parent                    # the repo folder (has results/ from the Mining Lead)
+sys.path.insert(0, str(BASE))
+
+from url_features import (FEATURE_NAMES, FEATURE_TEXT, normalize_url, url_features,
+                          predict_scores, explain_features, explain_text, template_notes)
+
+st.set_page_config(page_title="PhishGuard", page_icon="🛡️", layout="wide")
+
+
+@st.cache_resource
+def load_bundle():
+    return joblib.load(BASE / "models" / "phishguard_bundle.joblib")
+
+
+@st.cache_data
+def load_csv(path):
+    return pd.read_csv(path)
+
+
+def show_csv_if_exists(path, title):
+    if Path(path).exists():
+        st.subheader(title)
+        st.dataframe(load_csv(path), hide_index=True)
+
+
+def show_image_if_exists(path, caption):
+    if Path(path).exists():
+        st.image(str(path), caption=caption)
+
+
+bundle = load_bundle()
+
+st.title("🛡️ PhishGuard: Phishing URL Miner")
+st.caption("Paste a URL to get a risk score. PhishGuard only reads the text of the URL. "
+           "It never opens the link.")
+
+tab1, tab2, tab3, tab4 = st.tabs(["Check a URL", "Dashboard", "Cluster explorer", "About"])
+
+# ------------------------------------------------------------------ tab 1
+with tab1:
+    raw = st.text_input("URL to check", placeholder="https://example.com/login")
+    go = st.button("Check URL")
+
+    if go:
+        if raw.strip() == "":
+            st.warning("Please paste a URL first.")
+        elif len(raw) > 2000:
+            st.warning("That URL is too long (more than 2000 characters).")
+        else:
+            url, assumed = normalize_url(raw)
+            if assumed:
+                st.info("No http:// or https:// was typed, so https:// was assumed.")
+            st.write("Checked text (not opened):")
+            st.code(url, language=None)
+
+            score = float(predict_scores([url], bundle)[0])
+            if score >= 0.7:
+                st.error(f"HIGH risk: score {score * 100:.1f} / 100. Do not enter passwords here.")
+            elif score >= 0.3:
+                st.warning(f"MEDIUM risk: score {score * 100:.1f} / 100. Be careful.")
+            else:
+                st.success(f"LOW risk: score {score * 100:.1f} / 100.")
+            st.progress(min(max(score, 0.0), 1.0))
+            st.caption("The score is a model estimate, not a guarantee. A low score does not "
+                       "prove that a site is safe.")
+
+            notes = template_notes(url)
+            if notes:
+                with st.expander("How much should you trust this score? (read this)", expanded=score >= 0.3):
+                    st.write("The training data (PhiUSIIL) has a very narrow idea of a legitimate URL: "
+                             "**https://www.name.tld** and nothing else. This URL differs from that shape:")
+                    for note in notes:
+                        st.write("- " + note)
+                    st.write("So a high score here can mean *'this does not look like a bare home page'* "
+                             "and not *'this is phishing'*. See the Dashboard tab, 'Shortcut check'.")
+
+            if bundle["use"] in ("features", "both"):
+                st.subheader("URL traits behind the score")
+                table = explain_features(url, bundle)
+                table["effect_on_score"] = table["effect_on_score"].round(2)
+                up = table[table["effect_on_score"] > 0.05].head(5)
+                down = table[table["effect_on_score"] < -0.05].sort_values("effect_on_score").head(3)
+                if len(up) > 0:
+                    st.write("**Raise the risk:**")
+                    st.dataframe(up[["meaning", "value", "typical_legit_value", "effect_on_score"]]
+                                 .rename(columns={"meaning": "trait", "value": "this URL",
+                                                  "typical_legit_value": "typical legitimate URL",
+                                                  "effect_on_score": "push (log-odds)"}),
+                                 hide_index=True)
+                else:
+                    st.write("No single trait raises the risk by much.")
+                if len(down) > 0:
+                    st.write("**Lower the risk:**")
+                    st.dataframe(down[["meaning", "value", "typical_legit_value", "effect_on_score"]]
+                                 .rename(columns={"meaning": "trait", "value": "this URL",
+                                                  "typical_legit_value": "typical legitimate URL",
+                                                  "effect_on_score": "push (log-odds)"}),
+                                 hide_index=True)
+                st.caption("How this is computed: starting from a typical legitimate URL, the traits are "
+                           "switched to this URL's values in random order (40 times) and we average how "
+                           "much each switch moves the feature model's log-odds (sampled Shapley values). "
+                           "Positive = towards phishing. The pushes add up to the whole score.")
+
+            if bundle["use"] in ("tfidf", "both"):
+                st.subheader("Text pieces that look like phishing")
+                clues = explain_text(url, bundle)
+                if clues:
+                    for piece, value in clues:
+                        st.write(f"`{piece}`  (push: {value:.2f})")
+                else:
+                    st.write("No text piece pushes the score towards phishing.")
+
+            with st.expander("All computed features of this URL"):
+                feats = url_features(url)
+                st.dataframe(pd.DataFrame({"feature": [FEATURE_TEXT[k] for k in FEATURE_NAMES],
+                                           "value": [round(feats[k], 3) for k in FEATURE_NAMES]}),
+                             hide_index=True)
+
+# ------------------------------------------------------------------ tab 2
+with tab2:
+    st.header("Feature distributions")
+    sample_path = BASE / "data" / "sample_urls.csv"
+    if sample_path.exists():
+        sample = load_csv(sample_path)
+        sample["class"] = sample["is_phish"].map({0: "legitimate", 1: "phishing"})
+        st.write(f"A random sample of {len(sample):,} URLs from the PhiUSIIL dataset.")
+
+        choice = st.selectbox("Pick a feature", FEATURE_NAMES,
+                              format_func=lambda k: FEATURE_TEXT[k])
+        upper = sample[choice].quantile(0.99)          # cut the extreme 1% so the plot is readable
+        fig, ax = plt.subplots(figsize=(7, 3.5))
+        for name, color in [("legitimate", "tab:blue"), ("phishing", "tab:red")]:
+            values = sample.loc[sample["class"] == name, choice].clip(upper=upper)
+            ax.hist(values, bins=30, alpha=0.55, density=True, label=name, color=color)
+        ax.set_xlabel(FEATURE_TEXT[choice] + " (top 1% cut off)")
+        ax.set_ylabel("density")
+        ax.legend()
+        st.pyplot(fig)
+
+        st.write("Average of each feature by class")
+        means = sample.groupby("class")[FEATURE_NAMES].mean().T.round(3)
+        means.index = [FEATURE_TEXT[k] for k in means.index]
+        st.dataframe(means)
+    else:
+        st.info("data/sample_urls.csv not found.")
+
+    st.header("Model results")
+    show_csv_if_exists(BASE / "results" / "url_model_comparison.csv",
+                       "URL-text models (5-fold cross-validation)")
+    show_csv_if_exists(BASE / "results" / "threshold_table.csv",
+                       "Choosing the alert threshold")
+    show_csv_if_exists(BASE / "results" / "robustness_table.csv",
+                       "Robustness: phishing URLs changed to evade the model")
+    show_csv_if_exists(BASE / "results" / "feature_ranking_url_text.csv",
+                       "Which URL-text features carry the most information")
+    show_csv_if_exists(BASE / "results" / "template_share.csv",
+                       "What a 'legitimate' URL looks like in the training data")
+    show_csv_if_exists(BASE / "results" / "shortcut_check.csv",
+                       "Shortcut check: how much of the score is just the URL's shape?")
+    show_csv_if_exists(BASE / "results" / "realworld_sanity.csv",
+                       "Sanity check on well-known real websites (small, hand-picked, illustrative)")
+    col1, col2 = st.columns(2)
+    with col1:
+        show_image_if_exists(BASE / "results" / "confusion_roc_final.png",
+                             "Final model, out-of-fold predictions")
+    with col2:
+        show_image_if_exists(ROOT / "results" / "topk_curve.png",
+                             "How many features are needed (Mining Lead)")
+
+# ------------------------------------------------------------------ tab 3
+with tab3:
+    st.header("Cluster explorer")
+    st.write("K-means groups of phishing URLs found by the Mining Lead (3 loose groups, "
+             "silhouette 0.245, so the groups overlap).")
+    cluster_path = ROOT / "results" / "cluster_profiles.csv"
+    if cluster_path.exists():
+        clusters = load_csv(cluster_path)
+        pick = st.selectbox("Cluster", clusters["cluster_name"].tolist())
+        row = clusters[clusters["cluster_name"] == pick].iloc[0]
+        share = 100 * row["size"] / clusters["size"].sum()
+        st.write(f"**{int(row['size']):,} phishing URLs** ({share:.1f}% of phishing URLs)")
+
+        show_cols = ["URLLength", "DomainLength", "NoOfSubDomain", "NoOfDegitsInURL",
+                     "SpacialCharRatioInURL", "IsHTTPS"]
+        compare = clusters.set_index("cluster_name")[show_cols].T
+        st.write("Average values (all clusters side by side)")
+        st.dataframe(compare)
+        st.write("Most common endings (TLDs): " + str(row["top_TLDs"]))
+        st.write("Example URLs (shown as text only):")
+        for u in str(row["example_urls"]).split(" | "):
+            st.code(u, language=None)
+        show_image_if_exists(ROOT / "results" / "clusters_pca.png", "Clusters in a 2D PCA view")
+    else:
+        st.info("results/cluster_profiles.csv not found. Put the Mining Lead results folder "
+                "next to the product folder.")
+
+# ------------------------------------------------------------------ tab 4
+with tab4:
+    st.header("About PhishGuard")
+    st.write(
+        "PhishGuard is a DS-311 Data Mining project. It reads only the text of a URL "
+        "(length, digits, special characters, sub-domains, character patterns) and gives a risk score."
+    )
+    st.write(f"Scoring model in use: **{bundle['use']}**")
+    st.subheader("Limits you should know")
+    st.write(
+        "- The training data (PhiUSIIL) has mostly short home-page URLs as legitimate examples, "
+        "so long but harmless links (for example a deep link on a big site) can get a higher score.\n"
+        "- In this dataset every legitimate URL has the exact shape https://www.name.tld with no path, "
+        "no query and no trailing slash, so any other shape (http://, no www., a path) raises the score a lot. "
+        "Much of the very high cross-validation score comes from this shape and not from real phishing clues.\n"
+        "- Phishers can change their URLs to avoid detection. See the robustness table in the Dashboard tab.\n"
+        "- The score is only an estimate. Do not use it as the only protection."
+    )
+    st.write("Safety rule: URLs are treated as text only and are never opened.")
+====================================================================================================
+CELL 48 [code] exec=47
+# Hassaan - H17: requirements file for the app (versions pinned, the saved model needs scikit-learn 1.6.1)
+req = '''streamlit>=1.30
+pandas==2.2.3
+numpy==2.1.3
+matplotlib
+joblib
+scikit-learn==1.6.1
+'''
+open("product/requirements.txt", "w").write(req)
+print(req)
+====================================================================================================
+CELL 49 [code] exec=48
+# Hassaan - H18: check that the app will find everything it needs
+needed = ["product/app.py", "product/url_features.py", "product/models/phishguard_bundle.joblib",
+          "product/data/sample_urls.csv", "product/results/url_model_comparison.csv",
+          "product/results/shortcut_check.csv", "results/cluster_profiles.csv", "results/topk_curve.png"]
+for f in needed:
+    print("OK     " if os.path.exists(f) else "MISSING", f)
+====================================================================================================
+CELL 50 [code] exec=49
+# Hassaan - H19: markdown tables for the report
+def md_table(t, digits=4):
+    t = t.round(digits)
+    head = "| " + " | ".join(t.columns) + " |\n|" + "---|" * len(t.columns) + "\n"
+    return head + "\n".join("| " + " | ".join(str(v) for v in r) + " |" for r in t.values)
+
+print("### URL-text models (5-fold CV)\n");            print(md_table(comparison.drop(columns=["train_rows"])))
+print("\n### Shortcut check\n");                        print(md_table(shortcut.drop(columns=["data"])))
+print("\n### Threshold\n");                             print(md_table(threshold_table))
+print("\n### Robustness\n");                            print(md_table(robustness, 1))
+====================================================================================================
+CELL 51 [code] exec=50
+# Hassaan - H20: zip + download
+import shutil
+shutil.make_archive("product_lead_files", "zip", "product")
+try:
+    from google.colab import files
+    files.download("product_lead_files.zip")
+except ImportError:
+    print("Zip saved: product_lead_files.zip")
+====================================================================================================
+CELL 52 [code] exec=None

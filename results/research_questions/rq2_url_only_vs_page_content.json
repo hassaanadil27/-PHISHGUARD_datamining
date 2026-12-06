@@ -1,0 +1,81 @@
+{
+  "question": "Can a URL-only model match a model that also uses page-content features?",
+  "comparison": [
+    {
+      "model": "Model A: URL-only numeric (45 features)",
+      "n_features": 45,
+      "val_roc_auc": 0.9982996363734802,
+      "val_pr_auc": 0.9987201346466902,
+      "threshold": 0.23,
+      "test_roc_auc": 0.9989536153482348,
+      "test_pr_auc": 0.9991843352950499,
+      "test_precision": 0.9994012772751464,
+      "test_recall": 0.996352301366229,
+      "test_f1": 0.9978744603121886,
+      "test_missed_per_1000": 3.647698633771057,
+      "test_false_alarms_per_1000": 0.44492782281985366,
+      "fit_seconds": 5.928635900025256
+    },
+    {
+      "model": "Model B: full (page-content + URL)",
+      "n_features": 50,
+      "val_roc_auc": 1.0,
+      "val_pr_auc": 1.0,
+      "threshold": 0.05,
+      "test_roc_auc": 1.0,
+      "test_pr_auc": 1.0,
+      "test_precision": 1.0,
+      "test_recall": 1.0,
+      "test_f1": 1.0,
+      "test_missed_per_1000": 0.0,
+      "test_false_alarms_per_1000": 0.0,
+      "fit_seconds": 8.451373900054023
+    },
+    {
+      "model": "Model C: leakage-controlled",
+      "n_features": 46,
+      "val_roc_auc": 0.9999983113796623,
+      "val_pr_auc": 0.9999977419570204,
+      "threshold": 0.11,
+      "test_roc_auc": 0.9999798555913442,
+      "test_pr_auc": 0.9999779476525994,
+      "test_precision": 0.9984756097560976,
+      "test_recall": 0.9991378166865632,
+      "test_f1": 0.9988066034608499,
+      "test_missed_per_1000": 0.8621833134367953,
+      "test_false_alarms_per_1000": 1.137037769428515,
+      "fit_seconds": 11.573257399955764
+    },
+    {
+      "model": "Model D: standard URL-text ensemble (no augmentation)",
+      "n_features": 45,
+      "val_roc_auc": 0.9989948544820112,
+      "val_pr_auc": 0.9990268111713231,
+      "threshold": 0.07,
+      "test_roc_auc": 0.9993156392900219,
+      "test_pr_auc": 0.999253872154854,
+      "test_precision": 0.9990696438064859,
+      "test_recall": 0.9970818410929831,
+      "test_f1": 0.9980747527053044,
+      "test_missed_per_1000": 2.9181589070168457,
+      "test_false_alarms_per_1000": 0.6921099466086612,
+      "fit_seconds": 0.0
+    },
+    {
+      "model": "Model E: robust URL-text ensemble (deployed)",
+      "n_features": 45,
+      "val_roc_auc": 0.9986470445966861,
+      "val_pr_auc": 0.9987675442428647,
+      "threshold": 0.09,
+      "test_roc_auc": 0.9986836428949268,
+      "test_pr_auc": 0.9987102781209177,
+      "test_precision": 0.9966786236216288,
+      "test_recall": 0.9950921872927444,
+      "test_f1": 0.9958847736625515,
+      "test_missed_per_1000": 4.907812707255604,
+      "test_false_alarms_per_1000": 2.4718212378880757,
+      "fit_seconds": 0.0
+    }
+  ],
+  "answer": "The page-content model reaches test ROC-AUC 1.00000 versus 0.99868 for the deployed URL-only ensemble. Page-content features are collected after visiting the page and include strong post-visit signals, so they are unavailable to a pre-visit detector. The URL-only model is weaker on this benchmark but requires no network access; the models are not claimed to be equivalent."
+}

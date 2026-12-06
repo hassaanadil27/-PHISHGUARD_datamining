@@ -1,0 +1,45 @@
+{
+  "split_validation": {
+    "sizes": {
+      "train": 164759,
+      "val": 35305,
+      "test": 35306
+    },
+    "phishing_rate": {
+      "train": 0.427072,
+      "val": 0.427078,
+      "test": 0.427066
+    },
+    "max_phishing_rate_gap": 1.2e-05,
+    "url_overlaps": {
+      "train_val": 0,
+      "train_test": 0,
+      "val_test": 0
+    },
+    "index_overlaps": null,
+    "duplicate_urls_within_split": {
+      "train": 0,
+      "val": 0,
+      "test": 0
+    },
+    "shared_registered_domains_train_test": 2364,
+    "seed": 42,
+    "method": "stratified 70/15/15 on is_phishing after URL de-duplication"
+  },
+  "data_quality": {
+    "rows": 235370,
+    "columns": 58,
+    "missing_value_columns": {},
+    "duplicate_urls": 0,
+    "conflicting_label_urls": 0,
+    "infinite_value_columns": {},
+    "class_counts_is_phishing": {
+      "0": 134850,
+      "1": 100520
+    },
+    "original_label_counts": {
+      "0": 100520,
+      "1": 134850
+    }
+  }
+}

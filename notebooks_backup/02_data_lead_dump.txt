@@ -1,0 +1,221 @@
+====================================================================================================
+CELL 0 [markdown] exec=None
+<a href="https://colab.research.google.com/github/ayeshaalamexe/ds311-phishguard/blob/main/notebooks/02_data_lead.ipynb" target="_parent"><img src="https://colab.research.google.com/assets/colab-badge.svg" alt="Open In Colab"/></a>
+====================================================================================================
+CELL 1 [code] exec=1
+!pip install ucimlrepo -q
+====================================================================================================
+CELL 2 [code] exec=2
+import warnings
+warnings.filterwarnings("ignore")
+
+import numpy as np
+import pandas as pd
+import matplotlib.pyplot as plt
+import seaborn as sns
+from scipy import stats
+
+from sklearn.model_selection import train_test_split, cross_val_score, StratifiedKFold
+from sklearn.tree import DecisionTreeClassifier
+from sklearn.naive_bayes import GaussianNB
+from sklearn.metrics import classification_report, confusion_matrix, roc_auc_score
+
+pd.set_option("display.max_rows", 100)
+SEED = 42
+====================================================================================================
+CELL 3 [code] exec=3
+from ucimlrepo import fetch_ucirepo
+
+d = fetch_ucirepo(id=967)
+X = d.data.features
+y = d.data.targets
+df = pd.concat([X, y], axis=1)
+
+LABEL = "label"
+print(df.shape)
+print(df[LABEL].value_counts())
+df.head()
+====================================================================================================
+CELL 4 [code] exec=4
+info = pd.DataFrame({
+    "dtype": df.dtypes.astype(str),
+    "n_unique": df.nunique(),
+    "missing": df.isna().sum(),
+    "example": df.iloc[0].astype(str)
+})
+info
+====================================================================================================
+CELL 5 [code] exec=5
+print("Missing values:", df.isna().sum().sum())
+print("Duplicate rows:", df.duplicated().sum())
+print("Duplicate URLs:", df["URL"].duplicated().sum())
+
+dup = df[df["URL"].duplicated(keep=False)]
+print("Rows with a repeated URL:", len(dup))
+
+labels_per_url = dup.groupby("URL")[LABEL].nunique()
+print("URLs with conflicting labels:", (labels_per_url > 1).sum())
+print(dup[LABEL].value_counts())
+====================================================================================================
+CELL 6 [code] exec=6
+before = len(df)
+df_clean = df.drop_duplicates(subset="URL", keep="first").reset_index(drop=True)
+print(before, "->", len(df_clean), "rows. Removed:", before - len(df_clean))
+print(df_clean[LABEL].value_counts())
+
+df_clean["is_phish"] = (df_clean[LABEL] == 0).astype(int)
+====================================================================================================
+CELL 7 [code] exec=7
+text_cols = df_clean.select_dtypes(include="object").columns.tolist()
+print("Text columns:", text_cols)
+
+num_cols = []
+for c in df_clean.select_dtypes("number").columns:
+    if c != LABEL and c != "is_phish":
+        num_cols.append(c)
+print("Number of numeric features:", len(num_cols))
+
+const = [c for c in num_cols if df_clean[c].nunique() <= 1]
+print("Constant columns:", const)
+====================================================================================================
+CELL 8 [code] exec=8
+counts = df_clean[LABEL].value_counts()
+print(df_clean[LABEL].value_counts(normalize=True).round(3))
+
+counts.plot(kind="bar", title="Class balance (1 = legitimate, 0 = phishing)")
+plt.ylabel("number of rows")
+plt.show()
+====================================================================================================
+CELL 9 [code] exec=9
+group_a = ["URLLength", "DomainLength", "IsDomainIP", "TLDLength", "NoOfSubDomain",
+           "CharContinuationRate", "HasObfuscation", "NoOfObfuscatedChar", "ObfuscationRatio",
+           "NoOfLettersInURL", "LetterRatioInURL", "NoOfDegitsInURL", "DegitRatioInURL",
+           "NoOfEqualsInURL", "NoOfQMarkInURL", "NoOfAmpersandInURL",
+           "NoOfOtherSpecialCharsInURL", "SpacialCharRatioInURL", "IsHTTPS"]
+group_a = [c for c in group_a if c in df_clean.columns]
+
+group_b = ["URLSimilarityIndex", "TLDLegitimateProb", "URLCharProb"]
+
+dd = info.copy()
+dd["url_computable"] = "no (needs webpage)"
+for c in group_a + ["URL", "Domain", "TLD"]:
+    dd.loc[c, "url_computable"] = "yes"
+for c in group_b:
+    dd.loc[c, "url_computable"] = "check"
+
+dd["use"] = "keep"
+for c in ["URL", "Domain", "TLD", "Title"]:
+    dd.loc[c, "use"] = "text-only"
+dd.loc["URLSimilarityIndex", "use"] = "leakage suspect"
+dd.loc[LABEL, "use"] = "target"
+
+dd["meaning"] = ""
+dd.to_csv("data_dictionary.csv")
+dd
+====================================================================================================
+CELL 10 [code] exec=10
+print(df_clean.groupby(LABEL)[group_a].mean().T.round(3))
+
+small = df_clean.sample(50000, random_state=SEED)
+cols = ["URLLength", "NoOfSubDomain", "NoOfDegitsInURL", "SpacialCharRatioInURL"]
+fig, axes = plt.subplots(1, 4, figsize=(20, 4))
+for i in range(4):
+    sns.histplot(data=small, x=cols[i], hue=LABEL, bins=40,
+                 stat="density", common_norm=False, ax=axes[i])
+    axes[i].set_title(cols[i])
+plt.show()
+====================================================================================================
+CELL 11 [code] exec=11
+corr = df_clean[num_cols].corr()
+
+plt.figure(figsize=(14, 11))
+sns.heatmap(corr, cmap="coolwarm", center=0)
+plt.title("Correlation between numeric features")
+plt.show()
+
+high_pairs = []
+for i in range(len(corr.columns)):
+    for j in range(i + 1, len(corr.columns)):
+        if abs(corr.iloc[i, j]) > 0.9:
+            high_pairs.append((corr.columns[i], corr.columns[j], round(corr.iloc[i, j], 3)))
+print("Highly correlated pairs:", len(high_pairs))
+for p in high_pairs:
+    print(p)
+====================================================================================================
+CELL 12 [code] exec=12
+phish_len = df_clean[df_clean[LABEL] == 0]["URLLength"]
+legit_len = df_clean[df_clean[LABEL] == 1]["URLLength"]
+
+u, p = stats.mannwhitneyu(phish_len, legit_len, alternative="two-sided")
+effect = u / (len(phish_len) * len(legit_len))
+
+print("Median length, phishing:", phish_len.median())
+print("Median length, legitimate:", legit_len.median())
+print("p-value:", p)
+print("Effect size:", round(effect, 3))
+====================================================================================================
+CELL 13 [code] exec=13
+scan, _ = train_test_split(df_clean, train_size=50000,
+                           stratify=df_clean[LABEL], random_state=SEED)
+cv = StratifiedKFold(n_splits=5, shuffle=True, random_state=SEED)
+
+scores = {}
+for c in num_cols:
+    tree = DecisionTreeClassifier(max_depth=3, random_state=SEED)
+    scores[c] = cross_val_score(tree, scan[[c]], scan[LABEL], cv=cv, scoring="roc_auc").mean()
+
+leak = pd.Series(scores).sort_values(ascending=False)
+print(leak.head(15).round(4))
+
+suspects = leak[leak > 0.95].index.tolist()
+print("Suspects:", suspects)
+====================================================================================================
+CELL 14 [code] exec=15
+def cv_auc(cols):
+    tree = DecisionTreeClassifier(max_depth=5, random_state=SEED)
+    return cross_val_score(tree, df_clean[cols], df_clean[LABEL], cv=cv, scoring="roc_auc").mean()
+
+no_url_sim = [c for c in num_cols if c != "URLSimilarityIndex"]
+no_suspect = [c for c in num_cols if c not in suspects]
+
+print("All numeric features:       ", round(cv_auc(num_cols), 4))
+print("Without URLSimilarityIndex: ", round(cv_auc(no_url_sim), 4))
+print("Without all suspects:       ", round(cv_auc(no_suspect), 4))
+print("URL-only features:          ", round(cv_auc(group_a), 4))
+====================================================================================================
+CELL 15 [code] exec=16
+url_no_https = [c for c in group_a if c != "IsHTTPS"]
+print("With IsHTTPS:   ", round(cv_auc(group_a), 4))
+print("Without IsHTTPS:", round(cv_auc(url_no_https), 4))
+====================================================================================================
+CELL 16 [code] exec=17
+train, test = train_test_split(df_clean, test_size=0.2,
+                               stratify=df_clean[LABEL], random_state=SEED)
+print("Train:", train.shape, "Test:", test.shape)
+
+def evaluate(model, cols, name):
+    model.fit(train[cols], train["is_phish"])
+    pred = model.predict(test[cols])
+    prob = model.predict_proba(test[cols])[:, 1]
+    print(name, "-", len(cols), "features")
+    print(classification_report(test["is_phish"], pred,
+                                target_names=["legitimate", "phishing"], digits=4))
+    print("Confusion matrix (rows = true, columns = predicted):")
+    print(confusion_matrix(test["is_phish"], pred))
+    print("ROC-AUC:", round(roc_auc_score(test["is_phish"], prob), 4))
+    print()
+
+evaluate(DecisionTreeClassifier(max_depth=5, random_state=SEED), num_cols, "Decision tree, all features")
+evaluate(DecisionTreeClassifier(max_depth=5, random_state=SEED), no_suspect, "Decision tree, no suspects")
+evaluate(DecisionTreeClassifier(max_depth=5, random_state=SEED), group_a, "Decision tree, URL-only")
+evaluate(GaussianNB(), no_suspect, "Naive Bayes, no suspects")
+evaluate(GaussianNB(), group_a, "Naive Bayes, URL-only")
+====================================================================================================
+CELL 17 [code] exec=18
+df_clean.to_csv("clean_data.csv", index=False)
+leak.to_csv("leakage_scan.csv")
+
+sample_small, _ = train_test_split(df_clean, train_size=5000,
+                                   stratify=df_clean[LABEL], random_state=SEED)
+sample_small.to_csv("sample_5000.csv", index=False)
+print("Saved all files.")
